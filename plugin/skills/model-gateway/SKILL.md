@@ -326,8 +326,11 @@ says it can suspend or terminate accounts for such access. The supported third-p
   no sign-in and no `auth status` command. The provider is off until `CCP_VLLM_BASE_URL` or `vllm.baseUrl`
   names the server, or `CCP_VLLM_ENABLED=1` (`vllm.enabled=true`) turns it on at `http://127.0.0.1:8000`;
   `CCP_VLLM_ENABLED=0` turns it off even with a base URL. The key, when the server asks for one, comes from
-  `CCP_VLLM_API_KEY`, then `VLLM_API_KEY`, then `vllm.apiKey`. The base URL must be `https`, or `http` to a
-  loopback host, so reach a remote server over plain http through an ssh port forward. Set the environment
+  `CCP_VLLM_API_KEY`, then `VLLM_API_KEY`, then `vllm.apiKey`. The base URL receives the key, so it must be
+  `https`, or `http` to a loopback host. A remote plain-http server is accepted only with
+  `CCP_VLLM_ALLOW_HTTP=1` (`vllm.allowHttp=true`); turn that on only over a network that encrypts the traffic
+  itself, such as Tailscale or WireGuard, and otherwise use an ssh port forward to a loopback address. A value of
+  `CCP_VLLM_ALLOW_HTTP` that is not a flag is an error, not ignored. Set the environment
   where the gateway starts and restart the gateway after a change. When the server is down or refuses the key,
   the proxy lists no vLLM rows; `"$HOME/.claude/claude-model-gateway/bin/claude-code-proxy" models` prints the
   reason. Only proxies built from the `dev` branch have this provider.

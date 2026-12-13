@@ -338,7 +338,7 @@ func hookaTProviderGuidance(readme, manifest, skill string) error {
 			}
 		}
 	}
-	for _, token := range []string{"CCP_VERTEX_LOCATION_OVERRIDES", "CCP_VERTEX_PROJECT", "GOOGLE_APPLICATION_CREDENTIALS", "vertex.project", "gemini.apiKey", "CCP_GEMINI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "CCP_GOOGLE_AI_API_KEY", "googleAi.apiKey", "CCP_ANTIGRAVITY_CLIENT_ID", "CCP_ANTIGRAVITY_CLIENT_SECRET", "claude-gemini/*", "claude-antigravity/*", "gemini-gemini-4-carbon", "claude-ollama/gemma4:31b", "CCP_OLLAMA_API_KEY", "OLLAMA_API_KEY", "ollama.apiKey", "https://ollama.com/settings/keys", "CCP_VLLM_BASE_URL", "CCP_VLLM_API_KEY", "VLLM_API_KEY", "vllm.apiKey", "claude-vllm/Qwen/Qwen3-32B", "model_not_in_accessible_catalog", "catalog --refresh", "matches live list"} {
+	for _, token := range []string{"CCP_VERTEX_LOCATION_OVERRIDES", "CCP_VERTEX_PROJECT", "GOOGLE_APPLICATION_CREDENTIALS", "vertex.project", "gemini.apiKey", "CCP_GEMINI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "CCP_GOOGLE_AI_API_KEY", "googleAi.apiKey", "CCP_ANTIGRAVITY_CLIENT_ID", "CCP_ANTIGRAVITY_CLIENT_SECRET", "claude-gemini/*", "claude-antigravity/*", "gemini-gemini-4-carbon", "claude-ollama/gemma4:31b", "CCP_OLLAMA_API_KEY", "OLLAMA_API_KEY", "ollama.apiKey", "https://ollama.com/settings/keys", "CCP_VLLM_BASE_URL", "CCP_VLLM_API_KEY", "CCP_VLLM_ALLOW_HTTP", "VLLM_API_KEY", "vllm.apiKey", "claude-vllm/Qwen/Qwen3-32B", "model_not_in_accessible_catalog", "catalog --refresh", "matches live list"} {
 		if !hookaTWholeProviderToken(skill, token) {
 			problems = append(problems, fmt.Errorf("skill lacks whole token %q", token))
 		}
