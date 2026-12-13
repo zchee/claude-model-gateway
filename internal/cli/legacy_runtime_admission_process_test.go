@@ -42,7 +42,7 @@ import (
 
 const legacyAdmissionLine = "model-gateway: legacy installation detected; keep using the Node plugin.\n"
 
-const legacyMoreCausesHint = ` (more causes exist; "model-gateway doctor" lists every cause)`
+const legacyMoreCausesHint = ` (more causes exist; "claude-model-gateway doctor" lists every cause)`
 
 func legacyRefusalWithCause(cause string) string {
 	return legacyAdmissionLine + "model-gateway: cause: " + cause + ".\n"
@@ -134,7 +134,7 @@ func TestCommandsLeaveRunningNodeAlone(t *testing.T) {
 				forbidSupervisorLaunch(t, f)
 			}
 			if tc.goHome {
-				configLinkWrite(t, filepath.Join(f.physical, "claude-model-gateway", "bin", "model-gateway"), "Go image canary\n", 0o700)
+				configLinkWrite(t, filepath.Join(f.physical, "claude-model-gateway", "bin", "claude-model-gateway"), "Go image canary\n", 0o700)
 			}
 			if tc.register {
 				f.legacyInstall(t, false)

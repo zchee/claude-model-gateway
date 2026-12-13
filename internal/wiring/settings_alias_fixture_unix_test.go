@@ -314,7 +314,7 @@ type wgTFixture struct {
 	// env is the store's environment; a row may respell HOME before its call.
 	env map[string]string
 	// gatewayHome is <home>/.claude/claude-model-gateway, created by the fixture with a placeholder file at
-	// bin/model-gateway that is never executed; binDev and binIno identify that placeholder.
+	// bin/claude-model-gateway that is never executed; binDev and binIno identify that placeholder.
 	gatewayHome    wgTDir
 	binDev, binIno uint64
 }
@@ -336,8 +336,8 @@ func wgTNewFixture(t *testing.T, relativeHome bool) *wgTFixture {
 	projectClaude := project.mkdir(t, ".claude")
 	gatewayHome := homeClaude.mkdir(t, "claude-model-gateway")
 	bin := gatewayHome.mkdir(t, "bin")
-	bin.create(t, "model-gateway", "placeholder, never executed\n", 0o600)
-	placeholder, _ := bin.lookup(t, "model-gateway")
+	bin.create(t, "claude-model-gateway", "placeholder, never executed\n", 0o600)
+	placeholder, _ := bin.lookup(t, "claude-model-gateway")
 	homeValue := home.path
 	if relativeHome {
 		homeValue = wgTRelative(t, home)
@@ -422,7 +422,7 @@ func (f *wgTFixture) readinessProblems(t *testing.T, raw string, requireHook boo
 }
 
 // namesBinary reports whether command is an absolute path that the system resolves to this fixture's placeholder
-// at <home>/.claude/claude-model-gateway/bin/model-gateway. The spelling is not cleaned first: every component must
+// at <home>/.claude/claude-model-gateway/bin/claude-model-gateway. The spelling is not cleaned first: every component must
 // resolve, so a linked temporary-directory prefix is accepted and a missing component followed by ".." is not.
 // Only a stat is made of the path; nothing is opened or run.
 func (f *wgTFixture) namesBinary(command string) bool {

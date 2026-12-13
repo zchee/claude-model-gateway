@@ -29,7 +29,7 @@ import (
 // Entry names inside the publication directory, the bin directory under the resolved gateway home.
 const (
 	binDirName   = "bin"
-	stableName   = "model-gateway"
+	stableName   = paths.StableBinaryName
 	lockName     = ".model-gateway-install.lock"
 	stagePrefix  = ".model-gateway-stage-"
 	backupPrefix = "model-gateway.old-"

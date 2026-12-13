@@ -409,7 +409,7 @@ func TestLoginProxyProtocol(t *testing.T) {
 					return entries
 				},
 				Executable: func() (string, error) {
-					return filepath.Join(home, ".claude", "claude-model-gateway", "bin", "model-gateway"), nil
+					return filepath.Join(home, ".claude", "claude-model-gateway", "bin", "claude-model-gateway"), nil
 				},
 				Version: func() string { return loginTInstalled },
 				Cwd:     func() (string, error) { return project, nil },

@@ -373,7 +373,7 @@ func TestConfigLinkSetupDescendants(t *testing.T) {
 					configLinkSymlink(t, destination, leaf)
 					switch tt.leaf {
 					case "claude-model-gateway/bin":
-						configLinkWrite(t, filepath.Join(destination, "model-gateway"), configLinkPriorStable, 0o755)
+						configLinkWrite(t, filepath.Join(destination, "claude-model-gateway"), configLinkPriorStable, 0o755)
 					case "claude-model-gateway/bin/.model-gateway-install.lock":
 						configLinkWrite(t, destination, "nonempty permanent lock sentinel\n", 0o600)
 					}
@@ -386,7 +386,7 @@ func TestConfigLinkSetupDescendants(t *testing.T) {
 						if !started || !staged {
 							t.Errorf("setup did not pass through an owned direct bin: stage=%v start=%v", staged, started)
 						}
-						configLinkBytes(t, filepath.Join(destination, "model-gateway"), configLinkFile(t, f.source, 0o700), 0o755)
+						configLinkBytes(t, filepath.Join(destination, "claude-model-gateway"), configLinkFile(t, f.source, 0o700), 0o755)
 						return
 					}
 					logicalLeaf := filepath.Join(f.config, tt.leaf)

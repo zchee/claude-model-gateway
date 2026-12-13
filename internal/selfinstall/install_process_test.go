@@ -482,7 +482,7 @@ func TestInstallVerifiedBytes(t *testing.T) {
 					".claude/claude-model-gateway":     fs.ModeDir | 0o700,
 					".claude/claude-model-gateway/bin": fs.ModeDir | 0o700,
 					".claude/claude-model-gateway/bin/.model-gateway-install.lock": 0o600,
-					".claude/claude-model-gateway/bin/model-gateway":               0o755,
+					".claude/claude-model-gateway/bin/claude-model-gateway":        0o755,
 				}
 				if tt.claude != 0 {
 					wantModes[".claude"] = fs.ModeDir | tt.claude
@@ -787,7 +787,7 @@ func TestInstallUntrustedEntry(t *testing.T) {
 				}
 			case "publication directory":
 				// Neither the held directory nor the new one may receive the new image, and the prior stays.
-				moved := filepath.Join(f.bin+"-moved", "model-gateway")
+				moved := filepath.Join(f.bin+"-moved", "claude-model-gateway")
 				if got := sinsTStat(t, moved); !sinsTSameInode(got, prior) || got.Digest != prior.Digest {
 					t.Errorf("stable entry in the moved directory = %+v; want the prior %+v", got, prior)
 				}

@@ -71,7 +71,7 @@ func TestEnvFreshStateEffects(t *testing.T) {
 				if _, err := os.Lstat(f.legacyHome); !errors.Is(err, fs.ErrNotExist) {
 					t.Errorf("legacy directory lstat = %v, want absent", err)
 				}
-				if !strings.Contains(string(f.readBytes(t, f.localSettings)), filepath.Join(f.gatewayHome, "bin", "model-gateway")) {
+				if !strings.Contains(string(f.readBytes(t, f.localSettings)), filepath.Join(f.gatewayHome, "bin", "claude-model-gateway")) {
 					t.Error("project settings do not name the stable Go command")
 				}
 				return

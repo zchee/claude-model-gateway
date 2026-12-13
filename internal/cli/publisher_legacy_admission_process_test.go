@@ -60,7 +60,7 @@ func TestPublisherCommandsRefuseNodeBeforeMutation(t *testing.T) {
 				if tt.legacy {
 					configLinkWrite(t, filepath.Join(f.physical, "cache", "gateway-models.json"), "{}\n", 0o600)
 					configLinkWrite(t, filepath.Join(f.physical, "toolshed", "registry", "model-gateway.json"), "{\"schemaVersion\":1}\n", 0o600)
-					configLinkWrite(t, filepath.Join(f.physicalGoGateway(), "bin", "model-gateway"), "stable canary\n", 0o700)
+					configLinkWrite(t, filepath.Join(f.physicalGoGateway(), "bin", "claude-model-gateway"), "stable canary\n", 0o700)
 					configLinkWrite(t, filepath.Join(f.physicalGoGateway(), "pins.json"), "{}\n", 0o600)
 				}
 				if tt.existingState {

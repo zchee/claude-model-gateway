@@ -92,6 +92,7 @@ func TestSweepRetainsImages(t *testing.T) {
 	// Entries that look like backups but are not eligible: a wrong grammar, a noncanonical counter, or an entry that
 	// is not a regular file. A FIFO among them blocks an implementation that opens entries instead of inspecting them.
 	ineligible := []string{
+		bin + "claude-model-gateway",
 		bin + "model-gateway",
 		bin + ".model-gateway-install.lock",
 		bin + ".model-gateway-stage-leftover",

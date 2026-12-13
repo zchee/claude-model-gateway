@@ -251,7 +251,7 @@ func restartSlotTStartRun(t *testing.T, opts restartSlotTRunOptions, statement f
 	r.configured, r.configuredInfo = restartSlotTCreate(t, r.workRoot, r.work, "worker", restartSlotTLauncherBody(configured))
 	if stable != "" {
 		bin := filepath.Join(home, ".claude", "claude-model-gateway", "bin")
-		r.stable, _ = restartSlotTCreate(t, restartSlotTDir(t, bin), bin, "model-gateway", restartSlotTLauncherBody(stable))
+		r.stable, _ = restartSlotTCreate(t, restartSlotTDir(t, bin), bin, "claude-model-gateway", restartSlotTLauncherBody(stable))
 	}
 	for range opts.checks {
 		r.checks = append(r.checks, restartSlotTNewHold())

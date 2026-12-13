@@ -138,7 +138,7 @@ func TestInstallReleaseRequired(t *testing.T) {
 			"fresh": func(*testing.T, string) {},
 			"populated": func(t *testing.T, home string) {
 				bin := filepath.Join(home, ".claude", "claude-model-gateway", "bin")
-				sinsTWrite(t, filepath.Join(bin, "model-gateway"), []byte("installed image bytes\n"), 0o755)
+				sinsTWrite(t, filepath.Join(bin, "claude-model-gateway"), []byte("installed image bytes\n"), 0o755)
 				sinsTWrite(t, filepath.Join(bin, "model-gateway.old-0.9.0-1"), []byte("retained image bytes\n"), 0o755)
 			},
 		}

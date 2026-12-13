@@ -22,11 +22,13 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"unicode/utf8"
 
 	"github.com/zchee/claude-model-gateway/internal/jsonx"
+	"github.com/zchee/claude-model-gateway/internal/paths"
 )
 
 // RewriteReadinessHooks rewrites only owned readiness-hook entries in data to exec form.
@@ -402,6 +404,12 @@ func hookFormsForHome(gatewayHome string) (hookForms, error) {
 	if gatewayHome == "" {
 		return hookForms{}, errors.New("gateway home is empty")
 	}
-	// Historical rewrites used a single install directory for both commands.
-	return hookFormsForHomes(gatewayHome, gatewayHome)
+	// Historical rewrites used a single install directory for both commands, and the binary they installed there
+	// carried the name an earlier release used, which the migration engine still requires.
+	forms, err := hookFormsForHomes(gatewayHome, gatewayHome)
+	if err != nil {
+		return hookForms{}, err
+	}
+	forms.bin = filepath.Join(gatewayHome, "bin", paths.PreviousStableBinaryName)
+	return forms, nil
 }

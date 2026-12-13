@@ -213,7 +213,7 @@ func TestSetupRefusesNewEvidenceBeforeStableBinaryReplacement(t *testing.T) {
 			setupCliTMkdir(t, legacy, 0o700)
 			setupCliTWriteFile(t, f.cacheRegistry, lateCleanRegistry, 0o600)
 			bin := filepath.Join(f.gatewayHome, "bin")
-			stable := filepath.Join(bin, "model-gateway")
+			stable := filepath.Join(bin, "claude-model-gateway")
 			witness := filepath.Join(f.root, "stable-probed")
 			writeEvidence := ":"
 			switch {

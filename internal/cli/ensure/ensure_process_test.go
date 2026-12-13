@@ -396,7 +396,7 @@ func TestEnsureQuietOutcomes(t *testing.T) {
 				case "group-writable":
 					wantStderr = fmt.Sprintf("model-gateway: unsafe proxy binary %s\n", f.proxyBin)
 				case "dangling":
-					stable := filepath.Join(f.gatewayHome, "bin", "model-gateway")
+					stable := filepath.Join(f.gatewayHome, "bin", "claude-model-gateway")
 					missing := fmt.Sprintf("Codex dispatch refused: claude-code-proxy is missing. Run `\"%s\" setup`, then retry. No Anthropic fallback was used.", stable)
 					if tt.quiet {
 						var notice struct {

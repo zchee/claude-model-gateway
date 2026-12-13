@@ -1,8 +1,8 @@
 #!/bin/sh
 case ${HOME:-} in
-  /) binary=/.claude/claude-model-gateway/bin/model-gateway ;;
+  /) binary=/.claude/claude-model-gateway/bin/claude-model-gateway ;;
   *//*|*/./*|*/../*|*/.|*/..|*/) binary= ;;
-  /*) binary=$HOME/.claude/claude-model-gateway/bin/model-gateway ;;
+  /*) binary=$HOME/.claude/claude-model-gateway/bin/claude-model-gateway ;;
   *) binary= ;;
 esac
 if [ -n "$binary" ] && [ -f "$binary" ] && [ -x "$binary" ]; then

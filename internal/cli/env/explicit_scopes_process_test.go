@@ -118,7 +118,7 @@ func TestEnvExplicitScopes(t *testing.T) {
 				t.Errorf("personal Stop hook lost")
 			}
 			wantCommands := []any{map[string]any{
-				"type": "command", "command": filepath.Join(f.gatewayHome, "bin", "model-gateway"),
+				"type": "command", "command": filepath.Join(f.gatewayHome, "bin", "claude-model-gateway"),
 				"args": []any{"readiness-gate"}, "timeout": float64(35),
 			}}
 			for event, wantGroup := range map[string]map[string]any{

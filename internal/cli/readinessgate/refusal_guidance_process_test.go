@@ -131,7 +131,7 @@ func TestReadinessRefusalGuidance(t *testing.T) {
 				return
 			}
 			if tc.joined {
-				cmd := filepath.Join(f.gatewayHome, "bin", "model-gateway")
+				cmd := filepath.Join(f.gatewayHome, "bin", "claude-model-gateway")
 				want := fmt.Sprintf("Model Gateway isn't ready: %s; model-gateway: legacy installation detected; keep using the Node plugin. Run %q start (resumes an intentional stop), %q recover, or %q doctor. To remove project wiring, run %q env --remove. Then resubmit your prompt. Hooks disabled by the host and failures inside an active turn aren't covered by the prompt gate.\n", releaseFailure, cmd, cmd, cmd, cmd)
 				if diff := gocmp.Diff(want, stderr); diff != "" {
 					t.Errorf("joined refusal guidance (-want +got):\n%s", diff)

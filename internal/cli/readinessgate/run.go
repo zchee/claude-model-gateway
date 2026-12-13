@@ -121,13 +121,13 @@ func Run(ctx context.Context, call cmdctx.Call) int {
 	}
 	stateDir, err := call.Paths.StateDir()
 	if err != nil {
-		writeGuidance(errOut, "model-gateway", err.Error())
+		writeGuidance(errOut, paths.StableBinaryName, err.Error())
 		return eventExitCode(event)
 	}
 	effPaths := call.Paths.WithStateDir(stateDir).WithContext(postCtx)
 	stableCmd, err := selfinstall.StableCommandPath(effPaths)
 	if err != nil || stableCmd == "" {
-		stableCmd = "model-gateway"
+		stableCmd = paths.StableBinaryName
 	}
 
 	settings, _ := readSettingsSnapshot(postCtx, effPaths, projectCwd)

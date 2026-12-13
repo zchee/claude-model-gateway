@@ -26,48 +26,48 @@ func TestCommandName(t *testing.T) {
 		argv []string
 		want string
 	}{
-		"success: stable name": {
+		"success: previous installed name": {
 			argv: []string{"model-gateway"},
 			want: "model-gateway",
 		},
-		"success: stable name with directory": {
+		"success: previous installed name with directory": {
 			argv: []string{filepath.Join("bin", "model-gateway")},
 			want: "model-gateway",
 		},
-		"success: stable name with executable suffix": {
+		"success: previous installed name with executable suffix": {
 			argv: []string{"model-gateway.exe"},
 			want: "model-gateway",
 		},
-		"success: go install name": {
+		"success: installed name": {
 			argv: []string{"claude-model-gateway"},
 			want: "claude-model-gateway",
 		},
-		"success: go install name with directory": {
+		"success: installed name with directory": {
 			argv: []string{filepath.Join("bin", "claude-model-gateway")},
 			want: "claude-model-gateway",
 		},
-		"success: go install name with executable suffix": {
+		"success: installed name with executable suffix": {
 			argv: []string{"claude-model-gateway.exe"},
 			want: "claude-model-gateway",
 		},
-		"success: go install name with directory and executable suffix": {
+		"success: installed name with directory and executable suffix": {
 			argv: []string{filepath.Join("bin", "claude-model-gateway.exe")},
 			want: "claude-model-gateway",
 		},
 		"success: renamed executable falls back": {
-			argv: []string{"custom", "claude-model-gateway"},
-			want: "model-gateway",
+			argv: []string{"custom", "model-gateway"},
+			want: "claude-model-gateway",
 		},
 		"success: test binary falls back": {
 			argv: []string{"cli.test"},
-			want: "model-gateway",
+			want: "claude-model-gateway",
 		},
 		"success: empty name falls back": {
 			argv: []string{""},
-			want: "model-gateway",
+			want: "claude-model-gateway",
 		},
 		"success: empty argument vector falls back": {
-			want: "model-gateway",
+			want: "claude-model-gateway",
 		},
 	}
 	for name, tt := range tests {

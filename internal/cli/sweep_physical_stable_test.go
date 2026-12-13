@@ -55,7 +55,9 @@ func TestSweepRecognizesPhysicalStableExecutable(t *testing.T) {
 			if tc.linked {
 				physicalConfig = filepath.Join(base, "config-store")
 			}
-			stableFile := func(dir string) string { return filepath.Join(dir, "claude-model-gateway", "bin", "model-gateway") }
+			stableFile := func(dir string) string {
+				return filepath.Join(dir, "claude-model-gateway", "bin", "claude-model-gateway")
+			}
 			sweepPhysTWrite(t, stableFile(physicalConfig))
 			if tc.linked {
 				if err := os.MkdirAll(home, 0o700); err != nil {
@@ -65,14 +67,17 @@ func TestSweepRecognizesPhysicalStableExecutable(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			outside := filepath.Join(base, "outside", "bin", "model-gateway")
+			// The running executable is swept; its sibling under the previous name is not.
+			outside := filepath.Join(base, "outside", "bin", "claude-model-gateway")
 			sweepPhysTWrite(t, outside)
+			sweepPhysTWrite(t, filepath.Join(base, "outside", "bin", "model-gateway"))
 			env := map[string]string{"HOME": home, "CODEX_GATEWAY_PORT": "0", "CODEX_GATEWAY_PROXY_PORT": "0"}
 			state := filepath.Join(config, "claude-model-gateway")
 			if tc.independent {
 				state = filepath.Join(base, "state")
 				env["MODEL_GATEWAY_STATE_DIR"] = state
 				sweepPhysTWrite(t, filepath.Join(state, "bin", "model-gateway"))
+				sweepPhysTWrite(t, filepath.Join(state, "bin", "claude-model-gateway"))
 			}
 			lookup := func(key string) (string, bool) { v, ok := env[key]; return v, ok }
 			resolver := paths.New(lookup, func() (string, error) { return home, nil }, func() (string, error) { return home, nil })
@@ -103,8 +108,8 @@ func TestSweepRecognizesPhysicalStableExecutable(t *testing.T) {
 					t.Errorf("sweep executables %q lack %q", execs, path)
 				}
 			}
-			if tc.independent && slices.Contains(execs, filepath.Join(state, "bin", "model-gateway")) {
-				t.Errorf("sweep executables %q include the state directory's binary", execs)
+			if tc.independent && slices.ContainsFunc(execs, func(p string) bool { return filepath.Dir(p) == filepath.Join(state, "bin") }) {
+				t.Errorf("sweep executables %q include a binary of the state directory", execs)
 			}
 			if diff := gocmp.Diff(len(want), len(execs)); diff != "" {
 				t.Errorf("sweep executables %q, want exactly %q in any order (-want +got count):\n%s", execs, want, diff)

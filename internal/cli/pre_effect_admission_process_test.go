@@ -121,7 +121,7 @@ func TestCommandsRecheckAdmittedRegistryBeforeSettings(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			f := newConfigLinkHome(t, true)
 			f.env["CONFIG_LINK_FIXTURE_VERSION"] = "1.2.3"
-			stable := filepath.Join(f.physicalGoGateway(), "bin", "model-gateway")
+			stable := filepath.Join(f.physicalGoGateway(), "bin", "claude-model-gateway")
 			configLinkMkdir(t, f.physicalGoGateway())
 			if tc.command == "write" {
 				f.env["MODEL_GATEWAY_STATE_DIR"] = filepath.Join(f.base, "other-state")

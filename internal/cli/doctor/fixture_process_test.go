@@ -369,7 +369,7 @@ func (f *docCliTFixture) call() cmdctx.Call {
 			return out
 		},
 		Executable: func() (string, error) {
-			return filepath.Join(f.gatewayHome, "bin", "model-gateway"), nil
+			return filepath.Join(f.gatewayHome, "bin", "claude-model-gateway"), nil
 		},
 		Version:   func() string { return docCliTVersion },
 		Cwd:       cwd,

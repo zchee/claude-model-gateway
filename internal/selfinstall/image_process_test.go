@@ -139,7 +139,7 @@ func sinsTNewFixtureAt(t *testing.T, newRoot func() string) *sinsTFixture {
 		ctrl:  ctrl,
 	}
 	f.bin = filepath.Join(f.home, ".claude", "claude-model-gateway", "bin")
-	f.stable = filepath.Join(f.bin, "model-gateway")
+	f.stable = filepath.Join(f.bin, "claude-model-gateway")
 	f.source = filepath.Join(f.work, "model-gateway")
 	f.log = filepath.Join(f.work, "executions.log")
 	f.env = map[string]string{"HOME": f.home}

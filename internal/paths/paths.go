@@ -81,6 +81,11 @@ const (
 	GoGatewayDirName = "claude-model-gateway"
 	// LegacyGatewayDirName is the compatibility directory component below the home configuration.
 	LegacyGatewayDirName = "model-gateway"
+	// StableBinaryName is the file name of the installed Go binary in the bin directory of the Go gateway home.
+	StableBinaryName = "claude-model-gateway"
+	// PreviousStableBinaryName is the file name an earlier release installed the Go binary under. Nothing writes or
+	// runs it any more; doctor reports the file and the hooks that still name it.
+	PreviousStableBinaryName = "model-gateway"
 )
 
 // GatewayHome returns the stable Go install directory, independent of the state override.

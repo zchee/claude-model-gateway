@@ -99,7 +99,7 @@ func TestLegacyRefusalBoundary(t *testing.T) {
 			case tc.short:
 				want = firstLine[:len(firstLine)-1]
 			default:
-				want += fmt.Sprintf("model-gateway: cause: %q registers model-gateway@eigenwise-toolshed (scope not recorded, install path %q is present) (more causes exist; \"model-gateway doctor\" lists every cause).\n", registry, first)
+				want += fmt.Sprintf("model-gateway: cause: %q registers model-gateway@eigenwise-toolshed (scope not recorded, install path %q is present) (more causes exist; \"claude-model-gateway doctor\" lists every cause).\n", registry, first)
 				wantPaths = []string{first}
 				writes++
 			}

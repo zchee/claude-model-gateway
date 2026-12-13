@@ -362,7 +362,7 @@ func TestColdInstallPath(t *testing.T) {
 	publicPort := coldInstallTFreePort(t)
 	proxyPort := coldInstallTFreePort(t)
 	stateDir := filepath.Join(home, ".claude", "claude-model-gateway")
-	stableBin := filepath.Join(stateDir, "bin", "model-gateway")
+	stableBin := filepath.Join(stateDir, "bin", "claude-model-gateway")
 
 	envMap := map[string]string{
 		"HOME":                     home,

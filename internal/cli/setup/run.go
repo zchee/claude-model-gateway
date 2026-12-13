@@ -38,6 +38,7 @@ import (
 	"github.com/zchee/claude-model-gateway/internal/launch"
 	"github.com/zchee/claude-model-gateway/internal/lifecycle"
 	"github.com/zchee/claude-model-gateway/internal/ownership"
+	"github.com/zchee/claude-model-gateway/internal/paths"
 	"github.com/zchee/claude-model-gateway/internal/pins"
 	"github.com/zchee/claude-model-gateway/internal/procinfo"
 	"github.com/zchee/claude-model-gateway/internal/readiness"
@@ -205,7 +206,7 @@ func runLocked(
 	}
 
 	cmdPath, _ := selfinstall.StableCommandPath(call.Paths)
-	stableCmd := cmp.Or(cmdPath, "model-gateway")
+	stableCmd := cmp.Or(cmdPath, paths.StableBinaryName)
 
 	var preserveRunning bool
 	if swap.needHandoff {

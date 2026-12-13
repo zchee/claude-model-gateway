@@ -76,7 +76,7 @@ func setupCliTNewGateFixture(t *testing.T) *setupCliTGateFixture {
 	home := filepath.Join(root, "home")
 	gatewayHome := filepath.Join(home, ".claude", "claude-model-gateway")
 	project := filepath.Join(root, "project")
-	exe := filepath.Join(gatewayHome, "bin", "model-gateway")
+	exe := filepath.Join(gatewayHome, "bin", "claude-model-gateway")
 	setupCliTWriteFile(t, exe, "#!/bin/sh\necho "+setupCliTVersion+"\n", 0o700)
 	if err := os.MkdirAll(project, 0o700); err != nil {
 		t.Fatal(err)

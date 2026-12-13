@@ -585,7 +585,7 @@ func TestStateDirectoryOverride(t *testing.T) {
 			},
 		},
 		"success: the readiness hook names the stable launcher below the home": {
-			// Catches a launcher path derived from the state directory: the hook would name bin/model-gateway
+			// Catches a launcher path derived from the state directory: the hook would name bin/claude-model-gateway
 			// below the override instead of the stable launcher below the gateway home.
 			window: stateDirTOverrideCaps,
 			check: func(t *testing.T, fx *stateDirTFixture) {
@@ -615,7 +615,7 @@ func TestStateDirectoryOverride(t *testing.T) {
 						}
 					}
 				}
-				launcher := filepath.Join(fx.home, ".claude", "claude-model-gateway", "bin", "model-gateway")
+				launcher := filepath.Join(fx.home, ".claude", "claude-model-gateway", "bin", "claude-model-gateway")
 				want := map[string][]string{"SessionStart": {launcher}, "UserPromptSubmit": {launcher}}
 				if diff := gocmp.Diff(want, got); diff != "" {
 					t.Errorf("readiness hook commands (-want +got):\n%s", diff)

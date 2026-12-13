@@ -23,6 +23,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/zchee/claude-model-gateway/internal/jsonx"
+	"github.com/zchee/claude-model-gateway/internal/paths"
 )
 
 // readinessEvents are the hook events that run the readiness gate, in the source's order (lib/readiness-hooks.js:40).
@@ -70,7 +71,7 @@ func hookFormsForHomes(goHome, legacyHome string) (hookForms, error) {
 		}
 	}
 	forms := hookForms{
-		bin:    filepath.Join(goHome, "bin", "model-gateway"),
+		bin:    filepath.Join(goHome, "bin", paths.StableBinaryName),
 		legacy: `node "` + filepath.Join(legacyHome, "model-gateway.js") + `" ` + readinessArg,
 	}
 	if !filepath.IsAbs(forms.bin) {

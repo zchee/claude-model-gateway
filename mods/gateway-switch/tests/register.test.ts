@@ -4,7 +4,7 @@ import type { Engine } from 'claude-code/testing'
 
 const GATEWAY = 'http://127.0.0.1:18764'
 const OTHER_GATEWAY = 'http://127.0.0.1:19000'
-const GATEWAY_BIN = '/home/me/.claude/claude-model-gateway/bin/model-gateway'
+const GATEWAY_BIN = '/home/me/.claude/claude-model-gateway/bin/claude-model-gateway'
 const SESSION = 'session-1'
 const PID = 4242
 const PROJECT = '/home/me/.claude/projects/-work-repo'
@@ -1277,7 +1277,7 @@ describe('teammate first request', () => {
 
     await gateway($, 'off')
     await gateway($, 'on')
-    const binary = '/other home/.claude/claude-model-gateway/bin/model-gateway'
+    const binary = '/other home/.claude/claude-model-gateway/bin/claude-model-gateway'
     expect(world.runs.filter(([exe]) => exe !== 'ps')).toEqual([[binary, 'ensure', '--quiet'], [binary, 'env']])
     expect(world.timeouts.slice(-2)).toEqual([60_000, 30_000])
     expect(wiredEnvOf(world)).toEqual(WIRED)

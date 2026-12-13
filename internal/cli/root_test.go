@@ -483,7 +483,7 @@ func TestRunUsage(t *testing.T) {
 		wantStderr string
 	}{
 		// bin/model-gateway.js:4-10 and lib/runtime.js:16-18: no command, default state paths.
-		"success: empty argument vector": {name: "model-gateway"},
+		"success: empty argument vector": {name: "claude-model-gateway"},
 		// lib/commands.js:127,153-197 and lib/runtime.js:16-18: unset paths use defaults.
 		"success: executable with unset path overrides": {args: []string{"model-gateway"}, name: "model-gateway"},
 		// lib/commands.js:127,153-197 and lib/runtime.js:16-18: empty paths also use defaults.

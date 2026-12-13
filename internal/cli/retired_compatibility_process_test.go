@@ -144,7 +144,7 @@ func TestCommandsLeaveRetiredCompatibilityFilesUntouched(t *testing.T) {
 					}
 					switch {
 					case tc.setup:
-						configLinkWrite(t, filepath.Join(f.physicalGoGateway(), "bin", "model-gateway"), "#!/bin/sh\nprintf '%s\\n' '0.9.0'\n", 0o700)
+						configLinkWrite(t, filepath.Join(f.physicalGoGateway(), "bin", "claude-model-gateway"), "#!/bin/sh\nprintf '%s\\n' '0.9.0'\n", 0o700)
 						started := false
 						code, out, stderr := configLinkSetup(t, f, tc.preserve, nil, &started)
 						configLinkSuccess(t, code, out, stderr)
@@ -188,7 +188,7 @@ func TestEnsureRepairsRegisteredNodeFormReadinessWithoutCompatibilityFiles(t *te
 	for name, topology := range configLinkTopologies(true, true) {
 		t.Run(name, func(t *testing.T) {
 			f := newConfigLinkHome(t, topology.linked)
-			stable := filepath.Join(f.logicalGoGateway(), "bin", "model-gateway")
+			stable := filepath.Join(f.logicalGoGateway(), "bin", "claude-model-gateway")
 			oldCommand := `node "` + filepath.Join(f.logicalGateway(), "model-gateway.js") + `" readiness-gate`
 			usersHooks := map[string]any{}
 			for _, event := range []string{"SessionStart", "UserPromptSubmit"} {

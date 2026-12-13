@@ -116,7 +116,7 @@ func TestMissingBinaryHook(t *testing.T) {
 			want: func(string) hookaTOutcome { return cold },
 		},
 		// Catches a wrapper that treats an empty HOME as the working directory, where an
-		// executable .claude/claude-model-gateway/bin/model-gateway is waiting.
+		// executable .claude/claude-model-gateway/bin/claude-model-gateway is waiting.
 		"success: empty HOME takes the cold branch": {
 			home: func(string) (string, bool) { return "", true },
 			want: func(string) hookaTOutcome { return cold },
@@ -200,7 +200,7 @@ func TestMissingBinaryHook(t *testing.T) {
 					Status: 7,
 					Stdout: "stable binary ran\n",
 					Stderr: "stable binary stderr\n",
-					Calls: "program=" + root + "/stable/.claude/claude-model-gateway/bin/model-gateway\n" +
+					Calls: "program=" + root + "/stable/.claude/claude-model-gateway/bin/claude-model-gateway\n" +
 						"argc=2\nargument=hook\nargument=session-start\n" +
 						"stdin=" + hookaTStdin + "\nend of stdin\n",
 				}
@@ -409,7 +409,7 @@ func hookaTPrepare(t *testing.T) hookaTSandbox {
 	wrapper := hookaTAsset(t, hookaTRoot, "plugin/hooks/session-start.sh")
 	hookaTWrite(t, filepath.Join(sb.pluginRoot, "hooks", "session-start.sh"), []byte(wrapper), 0o644)
 
-	stableBinary := filepath.Join(".claude", "claude-model-gateway", "bin", "model-gateway")
+	stableBinary := filepath.Join(".claude", "claude-model-gateway", "bin", "claude-model-gateway")
 	for _, path := range []string{
 		filepath.Join(sb.recorderDir, "node"),
 		filepath.Join(sb.recorderDir, "model-gateway"),

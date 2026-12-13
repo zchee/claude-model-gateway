@@ -185,7 +185,7 @@ func TestConfigLinkEnvBoundaryDirectControl(t *testing.T) {
 	defer cancel()
 	code := gatewayenv.Run(ctx, f.call(&out, &stderr), map[string]bool{"--write-user": true})
 	configLinkSuccess(t, code, out.String(), stderr.String())
-	configLinkCheckWiring(t, f.userSettings(), f.publicURL(), filepath.Join(f.logicalGoGateway(), "bin", "model-gateway"))
+	configLinkCheckWiring(t, f.userSettings(), f.publicURL(), filepath.Join(f.logicalGoGateway(), "bin", "claude-model-gateway"))
 	if got, err := os.ReadFile(receipt); err != nil || string(got) != configLinkPinProbeReceipt {
 		t.Errorf("pin probe receipt %s = %q, %v; want %q", receipt, got, err, configLinkPinProbeReceipt)
 	}

@@ -107,6 +107,11 @@ func handoffGuardianRestart(
 	if status == http.StatusAccepted {
 		return true, selfinstall.CheckAdmittedEvidence(ctx)
 	}
+	if status == http.StatusBadRequest {
+		// The supervisor refused the installed binary as a restart candidate. A supervisor of a release that installed
+		// the binary under another name does that for every binary of this release, so only a cold start helps.
+		return false, fmt.Errorf("could not restart shim supervisor: restart endpoint returned %d; the running supervisor does not accept %s. Run %q stop, then run setup again", status, stableCmd, stableCmd)
+	}
 	if status != http.StatusNotFound {
 		return false, fmt.Errorf("could not restart shim supervisor: restart endpoint returned %d", status)
 	}

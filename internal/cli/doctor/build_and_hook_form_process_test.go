@@ -26,7 +26,7 @@ import (
 )
 
 func docCliTExecHooksJSON(baseURL, gatewayHome string) string {
-	bin := filepath.Join(gatewayHome, "bin", "model-gateway")
+	bin := filepath.Join(gatewayHome, "bin", "claude-model-gateway")
 	return fmt.Sprintf(`{"env":{"ANTHROPIC_BASE_URL":%q},"hooks":{"SessionStart":[{"matcher":"startup|resume","hooks":[{"type":"command","command":%q,"args":["readiness-gate"],"timeout":35}]}],"UserPromptSubmit":[{"hooks":[{"type":"command","command":%q,"args":["readiness-gate"],"timeout":35}]}]}}`+"\n", baseURL, bin, bin)
 }
 
@@ -36,7 +36,7 @@ func docCliTLegacyHooksJSON(baseURL, gatewayHome string) string {
 }
 
 func docCliTHookOnlyExec(gatewayHome string) string {
-	bin := filepath.Join(gatewayHome, "bin", "model-gateway")
+	bin := filepath.Join(gatewayHome, "bin", "claude-model-gateway")
 	return fmt.Sprintf(`{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":%q,"args":["readiness-gate"]}]}]}}`+"\n", bin)
 }
 

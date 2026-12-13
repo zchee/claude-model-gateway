@@ -107,7 +107,7 @@ func TestPublisherRefusesNodeEvidenceWithHistory(t *testing.T) {
 					h.placeRegistry(t, h.configRegistry, tt.config)
 					if layout.goHome {
 						goHome := filepath.Join(h.home, ".claude", "claude-model-gateway")
-						sinsTWrite(t, filepath.Join(goHome, "bin", "model-gateway"), []byte("stable canary\n"), 0o755)
+						sinsTWrite(t, filepath.Join(goHome, "bin", "claude-model-gateway"), []byte("stable canary\n"), 0o755)
 						// Even invalid history at the Go child cannot veto an eligible legacy observation.
 						cpeTPlaceHistory(t, goHome, cpeTInvalid)
 					}

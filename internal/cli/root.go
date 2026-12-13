@@ -194,17 +194,20 @@ func runProcessContext(ctx context.Context, argv []string, stdin io.Reader, stdo
 	return 0
 }
 
+// installedName prefixes the gateway's own messages. It is the name an earlier release installed the binary under
+// and is kept so that diagnostics read the same across releases.
 const installedName = "model-gateway"
 
-// commandName keeps help and shell completions aligned with either installed binary name.
+// commandName keeps help and shell completions aligned with the name the binary was run as: the installed name, or
+// the name an earlier release installed it under. Any other name gives the installed name.
 func commandName(argv []string) string {
 	if len(argv) > 0 {
 		name := strings.TrimSuffix(filepath.Base(argv[0]), ".exe")
-		if name == "claude-model-gateway" {
+		if name == paths.StableBinaryName || name == paths.PreviousStableBinaryName {
 			return name
 		}
 	}
-	return installedName
+	return paths.StableBinaryName
 }
 
 type scanMode uint8
@@ -842,7 +845,7 @@ func sweepExecutables(stable, exe string) []string {
 	// Only the configuration route may be linked. A link below it must not authorize an unrelated image.
 	goHome := filepath.Dir(filepath.Dir(stable))
 	if physicalConfig, err := filepath.EvalSymlinks(filepath.Dir(goHome)); err == nil {
-		physical := filepath.Join(physicalConfig, filepath.Base(goHome), "bin", installedName)
+		physical := filepath.Join(physicalConfig, filepath.Base(goHome), "bin", paths.StableBinaryName)
 		if resolved, err := filepath.EvalSymlinks(stable); err == nil && resolved == physical {
 			add(resolved)
 		}

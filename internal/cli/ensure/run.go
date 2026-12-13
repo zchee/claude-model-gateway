@@ -312,7 +312,7 @@ func runLocked(
 
 	stableCmd, err := selfinstall.StableCommandPath(call.Paths)
 	if err != nil || stableCmd == "" {
-		stableCmd = "model-gateway"
+		stableCmd = paths.StableBinaryName
 	}
 
 	var (
@@ -1280,7 +1280,7 @@ func runPickerGuardCheck(ctx context.Context, lc Lifecycle, call cmdctx.Call, st
 	}
 	stableCmd, sErr := selfinstall.StableCommandPath(call.Paths)
 	if sErr != nil || stableCmd == "" {
-		stableCmd = "model-gateway"
+		stableCmd = paths.StableBinaryName
 	}
 	lines := pickerguard.Lines(*res, true)
 	if len(lines) == 0 {

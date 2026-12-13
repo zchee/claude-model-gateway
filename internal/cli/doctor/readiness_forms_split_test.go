@@ -36,7 +36,7 @@ import (
 
 func TestReadinessFormsAcrossGatewayDirectories(t *testing.T) {
 	f := newDoctorReadinessSplitFixture(t)
-	goBin := filepath.Join(f.goHome, "bin", "model-gateway")
+	goBin := filepath.Join(f.goHome, "bin", "claude-model-gateway")
 	legacyBin := filepath.Join(f.legacyHome, "bin", "model-gateway")
 	legacyCmd := `node "` + filepath.Join(f.legacyHome, "model-gateway.js") + `" readiness-gate`
 	args := []string{"readiness-gate"}

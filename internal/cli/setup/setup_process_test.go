@@ -827,6 +827,16 @@ func TestSetupWorkerRestartExchange(t *testing.T) {
 			wantRequests:  []string{"POST /restart"},
 			wantErrSubstr: "model-gateway: could not restart shim supervisor: restart endpoint returned 500",
 		},
+		"error: POST /restart 400 advises a stop before setup again without calling /drain": {
+			mode:          "owned",
+			shimCfg:       setupCliTShimCfg{RestartStatus: http.StatusBadRequest},
+			wantCode:      1,
+			wantRequests:  []string{"POST /restart"},
+			wantErrSubstr: "model-gateway: could not restart shim supervisor: restart endpoint returned 400; the running supervisor does not accept ",
+			wantErrContains: []string{
+				"claude-model-gateway/bin/claude-model-gateway\" stop, then run setup again",
+			},
+		},
 		"error: POST /restart transport refusal reports restart request failed without calling /drain": {
 			mode:          "owned",
 			shimCfg:       setupCliTShimCfg{CloseRestartConn: true},

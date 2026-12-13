@@ -654,7 +654,7 @@ func (f *ctxwTFixture) verify(t *testing.T, pinned map[string]ctxwTNode, res ctx
 // most 512 bytes of fixed structure and indentation.
 func (f *ctxwTFixture) settingsBound(t *testing.T, before string) int {
 	t.Helper()
-	bin, err := json.Marshal(f.abs("home") + "/.claude/claude-model-gateway/bin/model-gateway")
+	bin, err := json.Marshal(f.abs("home") + "/.claude/claude-model-gateway/bin/claude-model-gateway")
 	if err != nil {
 		t.Fatalf("encode gateway binary path: %v", err)
 	}

@@ -40,7 +40,7 @@ func WriteLegacyRefusal(w io.Writer, err error) bool {
 	cause, more := selfinstall.FormatLegacyCause(err)
 	if cause != "" {
 		if more {
-			cause += ` (more causes exist; "model-gateway doctor" lists every cause)`
+			cause += ` (more causes exist; "claude-model-gateway doctor" lists every cause)`
 		}
 		_, _ = fmt.Fprintf(w, "model-gateway: cause: %s.\n", cause)
 	}

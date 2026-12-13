@@ -168,7 +168,7 @@ async function currentEndpointOf($: EngineInterface): Promise<string> {
 
 /** Distinguishes a rejected process call from a command that ran and exited non-zero. */
 async function runGateway($: EngineInterface, args: string[], timeoutMs: number): Promise<ProcessRunResult> {
-  const binary = `${await $.env.get('HOME')}/.claude/claude-model-gateway/bin/model-gateway`
+  const binary = `${await $.env.get('HOME')}/.claude/claude-model-gateway/bin/claude-model-gateway`
   return $.process.run([binary, ...args], { timeoutMs }).catch(async (error: unknown) => {
     throw new GatewayRunError(`${binary} ${args.join(' ')} could not be run; requests stay on ${await currentEndpointOf($)}`, { cause: error })
   })

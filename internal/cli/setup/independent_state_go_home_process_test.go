@@ -149,7 +149,7 @@ func TestSetupIndependentStateCreatesGoHomeBeforeLifecycleLock(t *testing.T) {
 				}
 				clause := fmt.Sprintf("%q is the Node plugin's launcher", launcher)
 				if tt.alsoUpdater {
-					clause += ` (more causes exist; "model-gateway doctor" lists every cause)`
+					clause += ` (more causes exist; "claude-model-gateway doctor" lists every cause)`
 				}
 				want := migrate.LegacyInstallationMessage + "\nmodel-gateway: cause: " + clause + ".\n"
 				if diff := gocmp.Diff(want, f.errs.String()); diff != "" {

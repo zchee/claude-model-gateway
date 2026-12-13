@@ -781,7 +781,7 @@ func docLstTArrange(t *testing.T, s docLstTScene) *docLstTWorld {
 		t.Fatalf("fixture error: create the call's TMPDIR: %v", err)
 	}
 	f.env["TMPDIR"] = tmp
-	w := &docLstTWorld{f: f, kind: s.kind, journal: s.journal, scene: s, listingPort: f.listing.port, stableCmd: filepath.Join(f.gatewayHome, "bin", "model-gateway")}
+	w := &docLstTWorld{f: f, kind: s.kind, journal: s.journal, scene: s, listingPort: f.listing.port, stableCmd: filepath.Join(f.gatewayHome, "bin", "claude-model-gateway")}
 	// Only an owned supervisor is classified against the real state root, whose guardian record decides it; every
 	// other holder is classified against an empty root, so that the proof creates nothing in the home.
 	storeRoot := docLstTEmptyRoot(t)

@@ -432,7 +432,7 @@ func TestConfigLinkEnvWiring(t *testing.T) {
 					configLinkSuccess(t, code, out, stderr)
 					for path, want := range map[string]*string{user: wantUser, project: wantProject, siblingSettings: wantSibling} {
 						if want != nil {
-							configLinkCheckWiring(t, path, *want, filepath.Join(f.logicalGoGateway(), "bin", "model-gateway"))
+							configLinkCheckWiring(t, path, *want, filepath.Join(f.logicalGoGateway(), "bin", "claude-model-gateway"))
 						} else if path == user && tt.args[0] == "--write-project" {
 							configLinkBytes(t, path, foreign, 0o600)
 						} else {
@@ -471,7 +471,7 @@ func (f configLinkHome) ownedWiredBody(t *testing.T, url string) string {
 	t.Helper()
 	env := configLinkExpectedEnv(url)
 	env["ANTHROPIC_DEFAULT_SONNET_MODEL"] = "personal-sonnet-choice"
-	command := filepath.Join(f.logicalGoGateway(), "bin", "model-gateway")
+	command := filepath.Join(f.logicalGoGateway(), "bin", "claude-model-gateway")
 	hook := map[string]any{"type": "command", "command": command, "args": []string{"readiness-gate"}, "timeout": 35}
 	hooks := map[string]any{}
 	for _, event := range []string{"SessionStart", "UserPromptSubmit"} {
@@ -583,7 +583,7 @@ func TestConfigLinkOfflineSetup(t *testing.T) {
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
 			f := newConfigLinkHome(t, tt.linked)
-			configLinkWrite(t, filepath.Join(f.physicalGoGateway(), "bin", "model-gateway"), "#!/bin/sh\nprintf '%s\\n' '0.9.0'\n", 0o700)
+			configLinkWrite(t, filepath.Join(f.physicalGoGateway(), "bin", "claude-model-gateway"), "#!/bin/sh\nprintf '%s\\n' '0.9.0'\n", 0o700)
 			if tt.proxyLink != "" {
 				configLinkSetupWithProxyLink(t, f, tt.proxyLink)
 				return
@@ -594,7 +594,7 @@ func TestConfigLinkOfflineSetup(t *testing.T) {
 			if !started || !staged {
 				t.Errorf("setup did not stage and reach start: stage=%v start=%v", staged, started)
 			}
-			configLinkBytes(t, filepath.Join(f.physicalGoGateway(), "bin", "model-gateway"), configLinkFile(t, f.source, 0o700), 0o755)
+			configLinkBytes(t, filepath.Join(f.physicalGoGateway(), "bin", "claude-model-gateway"), configLinkFile(t, f.source, 0o700), 0o755)
 			configLinkBytes(t, filepath.Join(f.physicalGoGateway(), "bin", "claude-code-proxy"), configLinkProxy, 0o755)
 			configLinkNoCompatibilityDirs(t, f)
 			if tt.preserve {
@@ -680,7 +680,7 @@ func configLinkSetupWithProxyLink(t *testing.T, f configLinkHome, kind string) {
 	if !started || !strings.Contains(out, "model-gateway: ChatGPT auth: valid\n") {
 		t.Errorf("setup did not reach start/status: start=%v stdout=%q", started, out)
 	}
-	configLinkCheckWiring(t, f.localSettings(), f.publicURL(), filepath.Join(f.logicalGoGateway(), "bin", "model-gateway"))
+	configLinkCheckWiring(t, f.localSettings(), f.publicURL(), filepath.Join(f.logicalGoGateway(), "bin", "claude-model-gateway"))
 	configLinkAbsent(t, f.gateway)
 }
 
@@ -718,7 +718,7 @@ func TestConfigLinkPreserveWiring(t *testing.T) {
 	for name, topology := range configLinkTopologies(true, true) {
 		t.Run(name, func(t *testing.T) {
 			f := newConfigLinkHome(t, topology.linked)
-			stable := filepath.Join(f.physicalGoGateway(), "bin", "model-gateway")
+			stable := filepath.Join(f.physicalGoGateway(), "bin", "claude-model-gateway")
 			const user = "{\"theme\":\"dark\",\"env\":{\"USER_KEEP\":\"yes\"}}\n"
 			const project = "{\"theme\":\"light\",\"env\":{\"PROJECT_KEEP\":\"yes\"}}\n"
 			configLinkWrite(t, f.userSettings(), user, 0o600)
@@ -1013,7 +1013,7 @@ func TestConfigLinkEnsureRepairsLauncher(t *testing.T) {
 				logical := filepath.Join(f.logicalGoGateway(), "bin", "claude-code-proxy")
 				wantStderr = fmt.Sprintf("model-gateway: unsafe proxy binary %s\n", logical)
 			case "dangling":
-				stable := filepath.Join(f.logicalGoGateway(), "bin", "model-gateway")
+				stable := filepath.Join(f.logicalGoGateway(), "bin", "claude-model-gateway")
 				wantStderr = fmt.Sprintf("Codex dispatch refused: claude-code-proxy is missing. Run `\"%s\" setup`, then retry. No Anthropic fallback was used.\n", stable)
 			}
 			var out, stderr bytes.Buffer

@@ -180,7 +180,7 @@ func Run(ctx context.Context, opts Options) (runErr error) {
 	// A restart candidate is judged against the stable binary under the gateway home, wherever the state directory is;
 	// without a gateway home there is no stable binary.
 	if home, err := resolver.GatewayHome(); err == nil {
-		s.stable = filepath.Join(home, "bin", "model-gateway")
+		s.stable = filepath.Join(home, "bin", paths.StableBinaryName)
 	}
 	// The stop notice exists before the first task, so that every launch prepares under it.
 	s.preparation()
@@ -417,7 +417,7 @@ func (s *shim) bindFailure(ctx context.Context, resolver paths.Resolver, port in
 	if homeErr != nil {
 		return errors.New(message)
 	}
-	stable := filepath.Join(home, "bin", "model-gateway")
+	stable := filepath.Join(home, "bin", paths.StableBinaryName)
 	remedy := fmt.Sprintf(`run "%s" stop, then "%s" ensure.`, stable, stable)
 	if code == "EADDRINUSE" {
 		if holder := procinfo.New(s.env.lookup).Listener(ctx, uint16(port)); holder.State == procinfo.ListenerIdentified && holder.PID > 0 {

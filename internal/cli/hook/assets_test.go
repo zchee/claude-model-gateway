@@ -40,7 +40,7 @@ import (
 const hookaTRoot = "../../.."
 
 // hookaTStable is the quoted stable binary path, one shell word, that the skill's commands run.
-const hookaTStable = `"$HOME/.claude/claude-model-gateway/bin/model-gateway"`
+const hookaTStable = `"$HOME/.claude/claude-model-gateway/bin/claude-model-gateway"`
 
 func TestPluginAssets(t *testing.T) {
 	tests := map[string]struct {
@@ -110,9 +110,9 @@ func TestPluginAssets(t *testing.T) {
 		"success: session start wrapper bytes": {
 			check: hookaTExact("plugin/hooks/session-start.sh", `#!/bin/sh
 case ${HOME:-} in
-  /) binary=/.claude/claude-model-gateway/bin/model-gateway ;;
+  /) binary=/.claude/claude-model-gateway/bin/claude-model-gateway ;;
   *//*|*/./*|*/../*|*/.|*/..|*/) binary= ;;
-  /*) binary=$HOME/.claude/claude-model-gateway/bin/model-gateway ;;
+  /*) binary=$HOME/.claude/claude-model-gateway/bin/claude-model-gateway ;;
   *) binary= ;;
 esac
 if [ -n "$binary" ] && [ -f "$binary" ] && [ -x "$binary" ]; then

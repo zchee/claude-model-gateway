@@ -142,7 +142,7 @@ func TestDoctorServingVersionMismatchAndStableRemedy(t *testing.T) {
 				listingHealthBody: `{"ok":true,"version":"0.0.0","supervisorVersion":"0.0.0","models":0,"proxyRecovery":true}`,
 			})
 			docCliTWriteFile(t, f.localSettingsPath(), docCliTSettingsJSON(f.defaultURL()), 0o600)
-			stableCmd := filepath.Join(f.gatewayHome, "bin", "model-gateway")
+			stableCmd := filepath.Join(f.gatewayHome, "bin", "claude-model-gateway")
 			if tt.createLauncher {
 				docCliTWriteFile(t, stableCmd, "#!/bin/sh\nexit 0\n", 0o700)
 			}

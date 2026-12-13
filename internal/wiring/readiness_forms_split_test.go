@@ -28,7 +28,7 @@ import (
 
 func TestReadinessFormsAcrossGatewayDirectories(t *testing.T) {
 	f := newReadinessSplitFixture(t)
-	goBin := filepath.Join(f.goHome, "bin", "model-gateway")
+	goBin := filepath.Join(f.goHome, "bin", "claude-model-gateway")
 	legacyBin := filepath.Join(f.legacyHome, "bin", "model-gateway")
 	legacyCmd := `node "` + filepath.Join(f.legacyHome, "model-gateway.js") + `" readiness-gate`
 	execArgs := []string{"readiness-gate"}
@@ -42,8 +42,9 @@ func TestReadinessFormsAcrossGatewayDirectories(t *testing.T) {
 		"success: stable Go exec is owned":            {hook: command(goBin, execArgs), owned: true},
 		"success: legacy Node shell is owned":         {hook: map[string]any{"type": "command", "command": legacyCmd}, owned: true},
 		"success: legacy Go executable stays":         {hook: command(legacyBin, execArgs)},
-		"success: override-state executable stays":    {hook: command(filepath.Join(f.state, "bin", "model-gateway"), execArgs)},
-		"success: guessed executable stays":           {hook: command(filepath.Join(f.project, "bin", "model-gateway"), execArgs)},
+		"success: previous Go executable name stays":  {hook: command(filepath.Join(f.goHome, "bin", "model-gateway"), execArgs)},
+		"success: override-state executable stays":    {hook: command(filepath.Join(f.state, "bin", "claude-model-gateway"), execArgs)},
+		"success: guessed executable stays":           {hook: command(filepath.Join(f.project, "bin", "claude-model-gateway"), execArgs)},
 		"success: Go sibling JavaScript stays":        {hook: map[string]any{"type": "command", "command": `node "` + filepath.Join(f.goHome, "model-gateway.js") + `" readiness-gate`}},
 		"success: missing exec args stay":             {hook: map[string]any{"type": "command", "command": goBin}},
 		"success: empty exec args stay":               {hook: command(goBin, []string{})},
@@ -232,7 +233,7 @@ func TestReconcileReadinessHooksLeavesLegacyRegistryAndProjectAlone(t *testing.T
 			}
 			activeDoc := object(t, got)
 			equal(t, object(t, initial)["env"], activeDoc["env"])
-			hook := map[string]any{"type": "command", "command": filepath.Join(f.goHome, "bin", "model-gateway"), "args": []string{"readiness-gate"}, "timeout": 35}
+			hook := map[string]any{"type": "command", "command": filepath.Join(f.goHome, "bin", "claude-model-gateway"), "args": []string{"readiness-gate"}, "timeout": 35}
 			wantHooks := map[string]any{
 				"SessionStart":     []any{map[string]any{"matcher": "startup|resume", "hooks": []any{hook}}},
 				"UserPromptSubmit": []any{map[string]any{"hooks": []any{hook}}},
