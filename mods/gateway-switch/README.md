@@ -13,7 +13,7 @@ that variable in the project's settings. This mod sets it on the running
 process instead, after Remote Control is up, so one session can have both.
 
 It does not replace Model Gateway. It runs the Go binary at
-`~/.claude/claude-model-gateway/bin/model-gateway`, built and installed from
+`~/.claude/claude-model-gateway/bin/claude-model-gateway`, built and installed from
 this repository. The mod only decides when the session uses the gateway.
 
 ## Setup

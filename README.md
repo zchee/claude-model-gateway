@@ -25,26 +25,26 @@ After the build succeeds, change to the project you want to wire in the same she
 "$GATEWAY_BIN" setup
 ```
 
-`setup` installs the stable binary at `~/.claude/claude-model-gateway/bin/model-gateway`, downloads and checksum-verifies `claude-code-proxy` by default, starts the detached supervisor and worker, and wires `.claude/settings.local.json` when Codex sign-in is ready. Go state and the installed proxy (`bin/claude-code-proxy`) live under `~/.claude/claude-model-gateway` by default. `MODEL_GATEWAY_STATE_DIR` moves both, but not the stable binary or Claude settings. Use a clean absolute path for the override; see the [environment variable reference](docs/env.md). If it names the Node directory by spelling or filesystem identity, state-consuming commands refuse it.
+`setup` installs the stable binary at `~/.claude/claude-model-gateway/bin/claude-model-gateway`, downloads and checksum-verifies `claude-code-proxy` by default, starts the detached supervisor and worker, and wires `.claude/settings.local.json` when Codex sign-in is ready. Go state and the installed proxy (`bin/claude-code-proxy`) live under `~/.claude/claude-model-gateway` by default. `MODEL_GATEWAY_STATE_DIR` moves both, but not the stable binary or Claude settings. Use a clean absolute path for the override; see the [environment variable reference](docs/env.md). If it names the Node directory by spelling or filesystem identity, state-consuming commands refuse it.
 
 On macOS and Linux, `setup`, `login` and `ensure` accept a symlink at the installed proxy entry. The caller must own both the symlink and its final target. Only the final target's POSIX permission bits are checked: at least one execute bit, and neither group nor other write. ACL grants and permissions on directories above the target are not evaluated. The target must be a regular file outside the resolved gateway state directory. The outside-state check assumes the target's parent directories do not change during inspection; the gateway does not pin the target for a later launch. Setup leaves the observed symlink alone during proxy installation; it may still update the gateway's own files independently. For an accepted link, `setup` skips the download and prints `model-gateway: proxy is a symlink to "<resolved absolute target>"; leaving it unchanged.` See the [linked proxy limits](docs/differences-from-node.md#user-managed-proxy-symlinks) before using a development build.
 
 If ChatGPT sign-in is missing, choose one sign-in flow. For browser sign-in, run:
 
 ```sh
-"$HOME/.claude/claude-model-gateway/bin/model-gateway" login
+"$HOME/.claude/claude-model-gateway/bin/claude-model-gateway" login
 ```
 
 For headless device-code sign-in instead, run:
 
 ```sh
-"$HOME/.claude/claude-model-gateway/bin/model-gateway" login --device
+"$HOME/.claude/claude-model-gateway/bin/claude-model-gateway" login --device
 ```
 
 After signing in, run setup again:
 
 ```sh
-"$HOME/.claude/claude-model-gateway/bin/model-gateway" setup
+"$HOME/.claude/claude-model-gateway/bin/claude-model-gateway" setup
 ```
 
 Restart Claude Code after wiring so `/model` refreshes with the advertised gateway model rows.
@@ -56,9 +56,9 @@ The repository ships a Claude Code plugin marketplace (`.claude-plugin/marketpla
 - `plugin/hooks/hooks.json` & `plugin/hooks/session-start.sh`: runs `model-gateway hook session-start` on `SessionStart` when `HOME` is a clean absolute path and the wrapper finds a regular executable at the expected path. Otherwise its JSON notice says `Model Gateway binary is missing. Build claude-model-gateway from a local checkout as the README section Installation and Quick Start shows, then run its setup command through the full path of the binary you built.`
 - `plugin/skills/model-gateway/SKILL.md`: operator guidance for setup, sign-in, model routing, and troubleshooting.
 
-Node state stays in `~/.claude/model-gateway`. Run operator commands directly with the stable Go binary at `~/.claude/claude-model-gateway/bin/model-gateway`. To upgrade without changing recorded wiring, run `setup --preserve-wiring` on the newly built binary instead of using the old updater.
+Node state stays in `~/.claude/model-gateway`. Run operator commands directly with the stable Go binary at `~/.claude/claude-model-gateway/bin/claude-model-gateway`. To upgrade without changing recorded wiring, run `setup --preserve-wiring` on the newly built binary instead of using the old updater. The flag keeps the recorded environment and project registrations; readiness hooks in wired settings files are still brought to the current form. When the running gateway was installed as `~/.claude/claude-model-gateway/bin/model-gateway`, stop it with that binary (`"$HOME/.claude/claude-model-gateway/bin/model-gateway" stop`) before `setup`: its supervisor cannot restart into the binary under the new name, and `setup` then fails with that advice after installing it.
 
-Go no longer creates `~/.claude/model-gateway/model-gateway.js`, `~/.claude/model-gateway/update.js`, or `~/.claude/toolshed/registry/model-gateway.json`. `doctor` identifies retired Go compatibility files; nothing deletes them automatically. Before removing a retired file, switch any callers to the stable Go binary and check that no settings file names it. `doctor` cannot check unregistered projects. The supported `catalog.json` stays in the effective Go state directory. Old Go binaries and hooks pointing to `~/.claude/model-gateway/bin/model-gateway` are not owned by the current installation.
+Go no longer creates `~/.claude/model-gateway/model-gateway.js`, `~/.claude/model-gateway/update.js`, or `~/.claude/toolshed/registry/model-gateway.json`. `doctor` identifies retired Go compatibility files; nothing deletes them automatically. Before removing a retired file, switch any callers to the stable Go binary and check that no settings file names it. `doctor` cannot check unregistered projects. The supported `catalog.json` stays in the effective Go state directory. Old Go binaries and hooks pointing to `~/.claude/model-gateway/bin/model-gateway` are not owned by the current installation. Neither is the binary an earlier release installed as `~/.claude/claude-model-gateway/bin/model-gateway`, nor a hook naming it: `setup` adds its own hook beside such a hook, and `doctor` reports both. Delete the old hook from each settings file, then the old binary.
 
 On macOS these operations support one caller-owned link at `~/.claude` to a caller-owned directory. Both routes must pass the ownership and POSIX mode checks; ACL grants are not evaluated. Do not administer the same target concurrently through different homes.
 
@@ -91,7 +91,7 @@ Usage shows paths under `~/.claude/claude-model-gateway` by default. When resolv
 
 ## Supported Providers and Models
 
-- **Codex**: routed through `claude-code-proxy` using the ChatGPT subscription signed in via `"$HOME/.claude/claude-model-gateway/bin/model-gateway" login`; tier ids and their windows are in [Supported providers](plugin/skills/model-gateway/SKILL.md#supported-providers).
+- **Codex**: routed through `claude-code-proxy` using the ChatGPT subscription signed in via `"$HOME/.claude/claude-model-gateway/bin/claude-model-gateway" login`; tier ids and their windows are in [Supported providers](plugin/skills/model-gateway/SKILL.md#supported-providers).
 - **Vertex AI (`vertex`)**: uses Google Application Default Credentials and a Google Cloud project (`vertex.project` or `CCP_VERTEX_PROJECT` / `GOOGLE_CLOUD_PROJECT`). Bare Gemini ids route here; [Priority PayGo and model access](plugin/skills/model-gateway/SKILL.md#supported-providers) are separate from authentication.
 - **Gemini API (`gemini/`)**: uses an API key and Google's Interactions API; paid usage is billed to the key's Google Cloud project.
 - **Google AI Ultra plan (`antigravity/`)**: uses Cloud Code PA and the user's subscription quota, not Google Cloud project billing. Read the [access warning before signing in](plugin/skills/model-gateway/SKILL.md#sign-in-versus-restart).
@@ -100,7 +100,7 @@ Usage shows paths under `~/.claude/claude-model-gateway` by default. When resolv
 - **Other proxy providers**: Kimi (`kimi`), Cursor (`cursor`), Muse (`muse`), OpenCode Go (`opencode`), local `llama-server` (`local`), and LM Studio (`lmstudio`).
 - **Anthropic**: byte-preserving passthrough to `api.anthropic.com`.
 
-For a provider that needs a dev build of `claude-code-proxy`, `setup` can replace a dev build installed as a regular file with a release that lacks the provider and remove its rows. It leaves an [accepted symlink](#installation-and-quick-start) unchanged. The supervisor uses the proxy's `/healthz` to decide whether a restart is needed; a slow `/v1/models` can delay readiness or preserve the previous listing without restarting a healthy proxy. For stale picker rows, run `"$HOME/.claude/claude-model-gateway/bin/model-gateway" catalog --refresh` from a wired project and restart the Claude Code session. See [model listing and cache behavior](plugin/skills/model-gateway/SKILL.md#models-and-the-http-listing).
+For a provider that needs a dev build of `claude-code-proxy`, `setup` can replace a dev build installed as a regular file with a release that lacks the provider and remove its rows. It leaves an [accepted symlink](#installation-and-quick-start) unchanged. The supervisor uses the proxy's `/healthz` to decide whether a restart is needed; a slow `/v1/models` can delay readiness or preserve the previous listing without restarting a healthy proxy. For stale picker rows, run `"$HOME/.claude/claude-model-gateway/bin/claude-model-gateway" catalog --refresh` from a wired project and restart the Claude Code session. See [model listing and cache behavior](plugin/skills/model-gateway/SKILL.md#models-and-the-http-listing).
 
 ## Migrating from the Node Plugin
 

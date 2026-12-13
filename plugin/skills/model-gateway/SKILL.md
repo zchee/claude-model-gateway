@@ -29,7 +29,7 @@ Once `setup` has installed it, run Go gateway commands through the stable binary
 absolute path, quoted as one shell word:
 
 ```sh
-"$HOME/.claude/claude-model-gateway/bin/model-gateway" status
+"$HOME/.claude/claude-model-gateway/bin/claude-model-gateway" status
 ```
 
 The readiness hooks in settings and the gateway's advice use the same absolute path, not `PATH`.
@@ -48,9 +48,13 @@ spelling or filesystem identity:
 For a working Node installation, keep using the Node plugin and its own commands (see "Moving from the Node plugin").
 Node state stays in `~/.claude/model-gateway`. Run operator commands directly with the stable Go binary
 in `~/.claude/claude-model-gateway/bin`. To upgrade without changing recorded wiring, run `setup --preserve-wiring`
-on the newly built binary instead of using `~/.claude/model-gateway/update.js`. An old Go binary or readiness
-hook pointing to `~/.claude/model-gateway/bin/model-gateway` is not owned by the current installation. The
-exact Node hook command is `node "<expanded home>/.claude/model-gateway/model-gateway.js" readiness-gate` with
+on the newly built binary instead of using `~/.claude/model-gateway/update.js`. When the running gateway was
+installed as `~/.claude/claude-model-gateway/bin/model-gateway`, run that binary's `stop` first: its supervisor
+cannot restart into the binary under the new name. An old Go binary or readiness
+hook pointing to `~/.claude/model-gateway/bin/model-gateway` is not owned by the current installation, and
+neither is the binary an earlier release installed as `~/.claude/claude-model-gateway/bin/model-gateway` or a
+hook naming it: `setup` adds its own hook beside such a hook, and `doctor` reports both so that you can delete
+them. The exact Node hook command is `node "<expanded home>/.claude/model-gateway/model-gateway.js" readiness-gate` with
 type `command` and no `args` member.
 
 ## First-time setup
@@ -102,14 +106,14 @@ type `command` and no `args` member.
 2. If setup says sign-in is needed, have the user complete browser sign-in:
 
    ```sh
-   "$HOME/.claude/claude-model-gateway/bin/model-gateway" login
+   "$HOME/.claude/claude-model-gateway/bin/claude-model-gateway" login
    ```
 
-   On a machine without a browser, use `"$HOME/.claude/claude-model-gateway/bin/model-gateway" login --device` instead.
+   On a machine without a browser, use `"$HOME/.claude/claude-model-gateway/bin/claude-model-gateway" login --device` instead.
    After successful sign-in, run setup again:
 
    ```sh
-   "$HOME/.claude/claude-model-gateway/bin/model-gateway" setup
+   "$HOME/.claude/claude-model-gateway/bin/claude-model-gateway" setup
    ```
 
 3. After the project is wired, the user must fully restart the Claude Code process for this project before
@@ -218,7 +222,7 @@ example JSON `env` block for this project's `.claude/settings.local.json` and a 
 is not the whole output:
 
 ```sh
-"$HOME/.claude/claude-model-gateway/bin/model-gateway" env
+"$HOME/.claude/claude-model-gateway/bin/claude-model-gateway" env
 ```
 
 An explicit write is not additive. In the file it targets it removes `ANTHROPIC_UNIX_SOCKET` by key and replaces
@@ -229,14 +233,14 @@ To wire this project (the standard), write its `.claude/settings.local.json`, wh
 endpoint out of committed files:
 
 ```sh
-"$HOME/.claude/claude-model-gateway/bin/model-gateway" env --write-project
+"$HOME/.claude/claude-model-gateway/bin/claude-model-gateway" env --write-project
 ```
 
 To wire a shared fallback for every project instead, write `~/.claude/settings.json`. A project's own settings
 win over it. This lists recorded projects whose local URL overrides the user-scoped one, without changing them:
 
 ```sh
-"$HOME/.claude/claude-model-gateway/bin/model-gateway" env --write-user
+"$HOME/.claude/claude-model-gateway/bin/claude-model-gateway" env --write-user
 ```
 
 Adding `--reconcile` is itself the confirmation, with no further prompt: it writes the user fallback and removes
@@ -244,7 +248,7 @@ only the gateway-owned entries from those listed projects, where personal settin
 only when the user has decided to do that:
 
 ```sh
-"$HOME/.claude/claude-model-gateway/bin/model-gateway" env --write-user --reconcile
+"$HOME/.claude/claude-model-gateway/bin/claude-model-gateway" env --write-user --reconcile
 ```
 
 To unwire, know the effect first: `env --remove` clears the gateway-owned routing, discovery, static env values
@@ -253,13 +257,13 @@ and alias pins from both project settings files, and preserves and names pins th
 exported process URL already wins. Unwire every scope before uninstalling the plugin. For this project:
 
 ```sh
-"$HOME/.claude/claude-model-gateway/bin/model-gateway" env --remove
+"$HOME/.claude/claude-model-gateway/bin/claude-model-gateway" env --remove
 ```
 
 For the user fallback:
 
 ```sh
-"$HOME/.claude/claude-model-gateway/bin/model-gateway" env --remove --write-user
+"$HOME/.claude/claude-model-gateway/bin/claude-model-gateway" env --remove --write-user
 ```
 
 ## Sign-in versus restart
@@ -359,7 +363,7 @@ The model list is HTTP, not command output. The gateway reads the proxy's listin
 endpoint, and Claude Code discovers the gateway's rows from the gateway's own `GET /v1/models`. Superseded: the
 Node documentation described the list as the output of `claude-code-proxy models`.
 
-- `"$HOME/.claude/claude-model-gateway/bin/model-gateway" models` prints the gateway's whole `/v1/models` document.
+- `"$HOME/.claude/claude-model-gateway/bin/claude-model-gateway" models` prints the gateway's whole `/v1/models` document.
 - Claude Code fetches that listing only when it has an API-key or token credential to send. An OAuth-only
   session without a separate discovery credential does not, so it relies on the picker cache the gateway writes:
   `cache/gateway-models.json` under the Claude config directory (`~/.claude/cache/gateway-models.json`, or
@@ -392,19 +396,19 @@ Node documentation described the list as the output of `claude-code-proxy models
 To inspect the pin sources and the newest catalog ids:
 
 ```sh
-"$HOME/.claude/claude-model-gateway/bin/model-gateway" pin
+"$HOME/.claude/claude-model-gateway/bin/claude-model-gateway" pin
 ```
 
 To set an override (Opus as the example):
 
 ```sh
-"$HOME/.claude/claude-model-gateway/bin/model-gateway" pin --opus 'claude-opus-5-5[1m]'
+"$HOME/.claude/claude-model-gateway/bin/claude-model-gateway" pin --opus 'claude-opus-5-5[1m]'
 ```
 
 Clearing: this removes a saved Fable override, so Fable follows the default again:
 
 ```sh
-"$HOME/.claude/claude-model-gateway/bin/model-gateway" pin --fable default
+"$HOME/.claude/claude-model-gateway/bin/claude-model-gateway" pin --fable default
 ```
 
 The Claude aliases Opus, Sonnet and Fable are pinned to concrete ids in wired settings. `pin --opus`,
@@ -420,23 +424,23 @@ restart every open Claude Code session in the affected projects.
 To inspect the effective windows and their sources:
 
 ```sh
-"$HOME/.claude/claude-model-gateway/bin/model-gateway" context-window
+"$HOME/.claude/claude-model-gateway/bin/claude-model-gateway" context-window
 ```
 
 To set a Codex window and a direct compaction maximum (two separate settings):
 
 ```sh
-"$HOME/.claude/claude-model-gateway/bin/model-gateway" context-window --codex 272000
+"$HOME/.claude/claude-model-gateway/bin/claude-model-gateway" context-window --codex 272000
 ```
 
 ```sh
-"$HOME/.claude/claude-model-gateway/bin/model-gateway" context-window --codex-compact-at 242000
+"$HOME/.claude/claude-model-gateway/bin/claude-model-gateway" context-window --codex-compact-at 242000
 ```
 
 Clearing: this removes the Codex compaction maximum set above:
 
 ```sh
-"$HOME/.claude/claude-model-gateway/bin/model-gateway" context-window --codex-compact-at cap
+"$HOME/.claude/claude-model-gateway/bin/claude-model-gateway" context-window --codex-compact-at cap
 ```
 
 - With no arguments it reports the effective window of each backend and where it comes from (`[default]`,
@@ -579,13 +583,13 @@ and the running proxy can disagree when a setting exists only in one shell.
 To see what is running:
 
 ```sh
-"$HOME/.claude/claude-model-gateway/bin/model-gateway" status
+"$HOME/.claude/claude-model-gateway/bin/claude-model-gateway" status
 ```
 
 For a full health check:
 
 ```sh
-"$HOME/.claude/claude-model-gateway/bin/model-gateway" doctor
+"$HOME/.claude/claude-model-gateway/bin/claude-model-gateway" doctor
 ```
 
 On a working Go installation without unresolved migration history, follow the remedy if one is shown. If you
@@ -593,18 +597,18 @@ intend to perform maintenance on such an installation, run `ensure`. It can publ
 wiring. It starts the gateway only if that installation is eligible, enabled, wired, and not intentionally stopped.
 
 ```sh
-"$HOME/.claude/claude-model-gateway/bin/model-gateway" ensure
+"$HOME/.claude/claude-model-gateway/bin/claude-model-gateway" ensure
 ```
 
 Starting and stopping are not diagnostics. `stop` stops the gateway on purpose, and it stays stopped (across
 reboots, and for `ensure` and the readiness gate) until `start`:
 
 ```sh
-"$HOME/.claude/claude-model-gateway/bin/model-gateway" start
+"$HOME/.claude/claude-model-gateway/bin/claude-model-gateway" start
 ```
 
 ```sh
-"$HOME/.claude/claude-model-gateway/bin/model-gateway" stop
+"$HOME/.claude/claude-model-gateway/bin/claude-model-gateway" stop
 ```
 
 - `status` and `doctor` print the gateway's state as

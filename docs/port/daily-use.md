@@ -85,7 +85,7 @@ These four outcomes are provable only with real accounts, right after the switch
 `docs/port/model-gateway-go-port.md` §3.10 is the detailed register. The following matter when interpreting a daily run;
 they are not additional parity failures.
 
-- **Hooks and settings:** Go emits the native readiness hook using `~/.claude/claude-model-gateway/bin/model-gateway`.
+- **Hooks and settings:** Go emits the native readiness hook using `~/.claude/claude-model-gateway/bin/claude-model-gateway`.
   The 0.57.0 compatibility launchers and catalog breadcrumb are retired. Go no longer writes them; use the stable binary directly and `setup --preserve-wiring` instead of the updater.
   Go bounds its waits, preserves authored settings, and does not take over a Node installation or change its endpoint.
 - **Restart and recovery:** recovery requires ownership evidence, rapid crashes back off, an observed exit retires

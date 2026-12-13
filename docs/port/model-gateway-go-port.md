@@ -58,7 +58,7 @@ source files, comments, test names or commit messages; code states the reason in
 ### 1.1 What is built
 
 One Go binary implements the plugin runtime for fresh Go installations. Build `claude-model-gateway` from a
-local checkout; `setup` copies it to `~/.claude/claude-model-gateway/bin/model-gateway`. Go state and the proxy
+local checkout; `setup` copies it to `~/.claude/claude-model-gateway/bin/claude-model-gateway`. Go state and the proxy
 use `~/.claude/claude-model-gateway` by default. `MODEL_GATEWAY_STATE_DIR` moves state and the proxy, not the
 stable binary, and cannot name `~/.claude/model-gateway` by spelling or filesystem identity. Node state stays
 in that legacy directory. The public migration command refuses all modes; there is no transfer or rollback.
@@ -1097,7 +1097,7 @@ report a clean end.
   when set; otherwise print the released `debug.ReadBuildInfo().Main.Version` without its leading `v`. A `+dirty` release
   counts as a development build. For development builds print `0.0.0-dev+<full revision>`, or `0.0.0-dev` without a
   revision; `setup` refuses to self-install a development build, including on a fresh home.
-- **Stable binary.** `~/.claude/claude-model-gateway/bin/model-gateway`, installed by `setup` from the running executable.
+- **Stable binary.** `~/.claude/claude-model-gateway/bin/claude-model-gateway`, installed by `setup` from the running executable.
   Skills and emitted readiness hooks use the absolute path, not `PATH` or a legacy adjacent binary.
 - **Retired compatibility files.** The first Go release wrote `~/.claude/model-gateway/model-gateway.js`,
   `~/.claude/model-gateway/update.js` and `~/.claude/toolshed/registry/model-gateway.json`. Current commands never
