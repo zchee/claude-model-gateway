@@ -699,6 +699,18 @@ func reportRetiredFile(logf func(string, ...any), path string) {
 	logf("%q is a retired compatibility file; you can delete it once no settings file names it.", path)
 }
 
+// reportPreviousStableBinary reports the Go binary an earlier release installed under the name it no longer uses. Only
+// an entry that exists is reported; a link is reported as itself, without following it.
+func reportPreviousStableBinary(logf func(string, ...any), goHome string) {
+	if goHome == "" {
+		return
+	}
+	previous := filepath.Join(goHome, "bin", paths.PreviousStableBinaryName)
+	if _, err := os.Lstat(previous); err == nil {
+		reportRetiredFile(logf, previous)
+	}
+}
+
 func reportRetiredBreadcrumb(logf func(string, ...any), home, goHome, stateDir, legacyHome string) {
 	if home == "" {
 		return
@@ -839,6 +851,10 @@ func reportResidue(ctx context.Context, logf func(string, ...any), store wiring.
 			logf("legacy hook string in %s: %s", strconv.Quote(file), strconv.Quote(command))
 			found = true
 		}
+		if command := previousBinaryHookCommand(root, goHome); command != "" {
+			logf("previous binary hook in %s: %s", strconv.Quote(file), strconv.Quote(command))
+			found = true
+		}
 	}
 	if found {
 		logf("legacy hook strings: unregistered projects cannot be checked")
@@ -847,6 +863,29 @@ func reportResidue(ctx context.Context, logf func(string, ...any), store wiring.
 
 // legacyHookCommand returns the legacy readiness command, if any event still references it.
 func legacyHookCommand(root jsonx.WireValue, goHome, legacyHome string) string {
+	return firstHookCommand(root, func(hook jsonx.WireValue) bool {
+		return wiring.ClassifyReadinessHook(hook, goHome, legacyHome) == "legacy"
+	})
+}
+
+// previousBinaryHookCommand returns the command of the first hook that runs the Go binary under the name an earlier
+// release installed it, whatever its arguments. Wiring no longer owns such a hook, so it is reported, never removed.
+// Only a command member that is exactly that path is recognized: the Go binary always wrote its hook in that form,
+// and a shell command line that mentions the path is the user's own.
+func previousBinaryHookCommand(root jsonx.WireValue, goHome string) string {
+	previous := filepath.Join(goHome, "bin", paths.PreviousStableBinaryName)
+	return firstHookCommand(root, func(hook jsonx.WireValue) bool {
+		value, ok := wireMember(hook, "command")
+		if !ok {
+			return false
+		}
+		command, ok := wireString(value)
+		return ok && command == previous
+	})
+}
+
+// firstHookCommand returns the command of the first hook of any event that match accepts.
+func firstHookCommand(root jsonx.WireValue, match func(jsonx.WireValue) bool) string {
 	hooks, ok := wireMember(root, "hooks")
 	if !ok || hooks.Kind != '{' {
 		return ""
@@ -861,7 +900,7 @@ func legacyHookCommand(root jsonx.WireValue, goHome, legacyHome string) string {
 				continue
 			}
 			for _, hook := range inner.Elements {
-				if wiring.ClassifyReadinessHook(hook, goHome, legacyHome) == "legacy" {
+				if match(hook) {
 					value, _ := wireMember(hook, "command")
 					command, _ := wireString(value)
 					return command

@@ -272,6 +272,7 @@ func Run(ctx context.Context, call cmdctx.Call) int {
 	}
 	reportResidue(ctx, logf, store, docs, gatewayHome, legacyHome)
 	reportRetiredBreadcrumb(logf, home, gatewayHome, stateDir, legacyHome)
+	reportPreviousStableBinary(logf, gatewayHome)
 	if causes := selfinstall.CollectLegacyCauses(ctx, resolver); len(causes) != 0 {
 		logf("legacy installation causes:")
 		for _, cause := range causes {
