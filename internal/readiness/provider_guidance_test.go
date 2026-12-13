@@ -100,6 +100,7 @@ func assertFailedProviderStatus(t *testing.T, healthy readiness.SharedChecks, ms
 			{"antigravity", "auth-unknown", nil, true},
 			{"gemini", "auth-unknown", nil, true},
 			{"ollama", "auth-unknown", nil, true},
+			{"vllm", "ready", nil, false},
 			{"vertex", "config-invalid", nil, false},
 			{"opencode", "ready", map[string]string{"OPENCODE_API_KEY": "fixture"}, false},
 			{"opencode", "auth-missing", nil, false},
@@ -133,5 +134,28 @@ func assertFailedProviderStatus(t *testing.T, healthy readiness.SharedChecks, ms
 	vertex := readiness.DescribeProviderAuth("vertex", "config-invalid", msg)
 	if !strings.Contains(vertex, "most often an unset Google Cloud project") || !strings.Contains(vertex, "CCP_VERTEX_PROJECT") {
 		t.Errorf("Vertex project remedy changed: %q", vertex)
+	}
+}
+
+func TestVLLMReadinessNeedsNoSignIn(t *testing.T) {
+	dir := t.TempDir()
+	msg := readiness.ProviderMessageOptions{ConfigDir: dir, ProxyBinary: filepath.Join(dir, "claude-code-proxy"), CommandPath: filepath.Join(dir, "bin", "model-gateway")}
+	healthy := readiness.SharedChecks{ProxyBinary: true, ProxyModels: true, ShimRunning: true, ServingVersionMatches: true}
+	// The proxy has no vllm subcommand, so asking it would only ever fail with a usage error.
+	opts := readiness.ProviderAuthOptions{ConfigDir: dir, ProxyBinary: msg.ProxyBinary, Lookup: lookupMap(nil), RunStatus: func(_ context.Context, _ string, args []string) (int, error) {
+		t.Errorf("vLLM readiness ran %q; want no status subprocess", args)
+		return 2, nil
+	}}
+	got := readiness.ProxyProviderReadiness("vllm", healthy, func(provider string) string { return readiness.ProviderAuthState(t.Context(), provider, opts) }, msg)
+	want := readiness.ProviderReadiness{
+		Ready:   true,
+		State:   "ready",
+		Message: "vLLM readiness confirms local binary, /v1/models, the vLLM server's live model listing, shim, and serving-version checks. It does not prove a streaming request will succeed.",
+	}
+	if diff := gocmp.Diff(want, got); diff != "" {
+		t.Errorf("readiness (-want +got):\n%s", diff)
+	}
+	if diff := gocmp.Diff("listed live by the vLLM server (no sign-in)", readiness.DescribeProviderAuth("vllm", "ready", msg)); diff != "" {
+		t.Errorf("doctor line (-want +got):\n%s", diff)
 	}
 }

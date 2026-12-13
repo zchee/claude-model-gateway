@@ -41,6 +41,7 @@ import (
 const (
 	localProvider  = "local"
 	studioProvider = "lmstudio"
+	vllmProvider   = "vllm"
 	// minSentryWindow is the smallest local window that keeps a compaction sentry (lib/runtime.js:414).
 	minSentryWindow = 32768
 )
@@ -81,6 +82,10 @@ func ProviderAuthState(ctx context.Context, provider string, opts ProviderAuthOp
 		return llamaReadinessState(opts.Lookup, opts.LlamaState)
 	case studioProvider:
 		return studioReadinessState(proxyconfig.ReadStudio(opts.Lookup, opts.ConfigDir), opts.StudioState)
+	case vllmProvider:
+		// The proxy has no vllm subcommand to ask, and needs none: it lists vLLM rows only after the server
+		// answered its GET /v1/models, with the key when one is set, so a listed row is the evidence.
+		return "ready"
 	}
 	// Without a project the status exits 2 whatever its token attempt returns, and the attempt can wait on a
 	// metadata server that only exists on Google Cloud, so that answer is given without starting a process.
@@ -338,6 +343,8 @@ func credentialCheck(provider string) string {
 		return "a stored sign-in for the OAuth client in use"
 	case "gemini", "ollama":
 		return "API key presence and " + proxymodels.ProviderLabel(provider) + " settings"
+	case vllmProvider:
+		return "the vLLM server's live model listing"
 	}
 	return "authentication"
 }
@@ -352,6 +359,8 @@ func DescribeProviderAuth(provider, state string, opts ProviderMessageOptions) s
 			return describeStudio(opts.StudioState)
 		case "opencode", "gemini", "ollama":
 			return "API key present"
+		case vllmProvider:
+			return "listed live by the vLLM server (no sign-in)"
 		}
 		return "authenticated"
 	}

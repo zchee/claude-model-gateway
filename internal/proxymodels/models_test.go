@@ -99,6 +99,16 @@ func TestParseListing(t *testing.T) {
 				{ID: "google-ai/gemini-4-neon", Provider: "google-ai"},
 			},
 		},
+		"success: vLLM rows keep the served name's case and slashes": {
+			rows: `[
+				{"id":"vllm/Qwen/Qwen3-32B","display_name":"vllm/Qwen/Qwen3-32B (vllm)"},
+				{"id":"vllm/cyber-planner","display_name":"vllm/cyber-planner (vllm)"}
+			]`,
+			want: []proxymodels.Route{
+				{ID: "vllm/Qwen/Qwen3-32B", Provider: "vllm"},
+				{ID: "vllm/cyber-planner", Provider: "vllm"},
+			},
+		},
 		"success: only a well-formed suffix attributes a provider": {
 			rows: `[{"id":"a","display_name":"a (MixedCase)"},{"id":"b","display_name":"b (-x)"},{"id":"c","display_name":"c (x.y)"},{"id":"d","display_name":"d (x) trailing"},{"id":"gpt-other","display_name":"gpt-other (7-new)"}]`,
 			want: []proxymodels.Route{{ID: "gpt-other", Provider: "7-new"}},
@@ -139,6 +149,7 @@ func TestProviderLabel(t *testing.T) {
 		"success: antigravity": {"antigravity", "Google AI Ultra plan"},
 		"success: gemini":      {"gemini", "Gemini API"},
 		"success: ollama":      {"ollama", "Ollama Cloud"},
+		"success: vllm":        {"vllm", "vLLM"},
 		"success: vertex":      {"vertex", "Vertex AI"}, "success: empty": {"", "Proxy"},
 		"success: capitalize constructor provider": {"constructor", "Constructor"},
 	}
@@ -193,6 +204,7 @@ func TestDisplayName(t *testing.T) {
 		"success: antigravity": {"antigravity/gemini-4-carbon", "antigravity", "antigravity/gemini-4-carbon (Google AI Ultra plan)"},
 		"success: gemini":      {"gemini/gemini-4-carbon", "gemini", "gemini/gemini-4-carbon (Gemini API)"},
 		"success: ollama":      {"ollama/gemma4:31b", "ollama", "ollama/gemma4:31b (Ollama Cloud)"},
+		"success: vllm":        {"vllm/Qwen/Qwen3-32B", "vllm", "vllm/Qwen/Qwen3-32B (vLLM)"},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {

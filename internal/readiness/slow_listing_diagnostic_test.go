@@ -104,7 +104,7 @@ func TestSlowListingDiagnostic(t *testing.T) {
 				t.Errorf("listing timeout with otherwise ready proxy and shim: %+v (checks %+v)", got, checks)
 			}
 			want := "Codex dispatch refused: claude-code-proxy did not list its models on /v1/models within 2 s. " +
-				"The running shim supervisor restarts the proxy with bounded backoff only when its /healthz stops answering, so a listing slowed by a live model catalog (LM Studio, Ollama Cloud) clears without a restart once the catalog answers; check " +
+				"The running shim supervisor restarts the proxy with bounded backoff only when its /healthz stops answering, so a listing slowed by a live model catalog (LM Studio, Ollama Cloud, vLLM) clears without a restart once the catalog answers; check " +
 				filepath.Join(logs, "guardian.log") + " if /healthz is down too. No Anthropic fallback was used."
 			if diff := gocmp.Diff(want, got.Message); diff != "" {
 				t.Errorf("dispatch refusal (-want +got):\n%s", diff)

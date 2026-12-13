@@ -141,6 +141,8 @@ func ProviderLabel(provider string) string {
 		return "OpenCode"
 	case "vertex":
 		return "Vertex AI"
+	case "vllm":
+		return "vLLM"
 	}
 	_, size := utf8.DecodeRuneInString(provider)
 	// The source uppercases one UTF-16 code unit, not a surrogate pair.

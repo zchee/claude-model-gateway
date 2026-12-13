@@ -60,7 +60,7 @@ const (
 const (
 	statCoreTReadyMessage     = "Codex readiness confirms local binary, /v1/models, authentication, shim, and serving-version checks. It does not prove a streaming request will succeed."
 	statCoreTShimDownMessage  = "Codex dispatch refused: the model-gateway shim is down. Run `\"" + statCoreTCommand + "\" ensure`, then retry. No Anthropic fallback was used."
-	statCoreTProxyDownMessage = "Codex dispatch refused: claude-code-proxy did not list its models on /v1/models within 2 s. The running shim supervisor restarts the proxy with bounded backoff only when its /healthz stops answering, so a listing slowed by a live model catalog (LM Studio, Ollama Cloud) clears without a restart once the catalog answers; check " + statCoreTLogs + "/guardian.log if /healthz is down too. No Anthropic fallback was used."
+	statCoreTProxyDownMessage = "Codex dispatch refused: claude-code-proxy did not list its models on /v1/models within 2 s. The running shim supervisor restarts the proxy with bounded backoff only when its /healthz stops answering, so a listing slowed by a live model catalog (LM Studio, Ollama Cloud, vLLM) clears without a restart once the catalog answers; check " + statCoreTLogs + "/guardian.log if /healthz is down too. No Anthropic fallback was used."
 )
 
 // statCoreTBuffer is an output stream that the unit may write from more than one goroutine.

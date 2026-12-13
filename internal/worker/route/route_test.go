@@ -49,6 +49,7 @@ func listedSnapshot() route.Snapshot {
 		{ID: "k3", Provider: "kimi"},
 		{ID: "glm-5.3", Provider: "opencode"},
 		{ID: "opencode-go/kimi-k2.6", Provider: "opencode"},
+		{ID: "vllm/Qwen/Qwen3-32B", Provider: "vllm"},
 	}
 	return route.NewSnapshot(resolverFor(routes, nil, 0, nil), "proxy", nil, []string{"grok-custom.2"})
 }
@@ -105,17 +106,19 @@ func TestGatewayID(t *testing.T) {
 func TestProxyID(t *testing.T) {
 	s := listedSnapshot()
 	tests := map[string]struct{ id, provider, base string }{
-		"success: Kimi":            {"claude-kimi-k3", "kimi", "kimi-k3"},
-		"success: OpenCode prefix": {"claude-opencode-go/kimi-k2.6", "opencode", "opencode-go/kimi-k2.6"},
-		"success: proxy Grok":      {"claude-grok-composer-2.5-fast", "grok", "grok-composer-2.5-fast"},
-		"success: extended Codex":  {"claude-gpt-6-sol[1m]", "codex", "gpt-6-sol"},
-		"success: legacy Codex":    {"claude-codex-gpt-5.4", "codex", "gpt-5.4"},
-		"success: dispatch":        {"claude-codex-auto", "codex", "auto"},
-		"error: native Grok":       {"claude-grok-4.7[1m]", "", ""},
-		"error: Claude":            {"claude-opus-5-5", "", ""},
-		"error: bare":              {"kimi-k3", "", ""},
-		"error: unlisted":          {"claude-glm-99", "", ""},
-		"error: legacy Kimi":       {"claude-codex-kimi-k3", "", ""},
+		"success: Kimi":             {"claude-kimi-k3", "kimi", "kimi-k3"},
+		"success: OpenCode prefix":  {"claude-opencode-go/kimi-k2.6", "opencode", "opencode-go/kimi-k2.6"},
+		"success: vLLM served name": {"claude-vllm/Qwen/Qwen3-32B", "vllm", "vllm/Qwen/Qwen3-32B"},
+		"error: unlisted vLLM name": {"claude-vllm/unlisted", "", ""},
+		"success: proxy Grok":       {"claude-grok-composer-2.5-fast", "grok", "grok-composer-2.5-fast"},
+		"success: extended Codex":   {"claude-gpt-6-sol[1m]", "codex", "gpt-6-sol"},
+		"success: legacy Codex":     {"claude-codex-gpt-5.4", "codex", "gpt-5.4"},
+		"success: dispatch":         {"claude-codex-auto", "codex", "auto"},
+		"error: native Grok":        {"claude-grok-4.7[1m]", "", ""},
+		"error: Claude":             {"claude-opus-5-5", "", ""},
+		"error: bare":               {"kimi-k3", "", ""},
+		"error: unlisted":           {"claude-glm-99", "", ""},
+		"error: legacy Kimi":        {"claude-codex-kimi-k3", "", ""},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
