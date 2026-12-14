@@ -312,7 +312,7 @@ func hookaTProviderManifest(manifest string) error {
 	if doc.Name != "model-gateway" || doc.Version != "0.57.0" {
 		return fmt.Errorf("not the Go plugin identity: %s %s", doc.Name, doc.Version)
 	}
-	want := strings.Fields("codex openai gpt chatgpt grok kimi cursor muse vertex gemini antigravity ollama vllm opencode llama.cpp gguf lm-studio model-picker gateway proxy subscription")
+	want := strings.Fields("codex openai gpt chatgpt grok kimi cursor muse vertex gemini antigravity ollama orcarouter vllm opencode llama.cpp gguf lm-studio model-picker gateway proxy subscription")
 	if diff := gocmp.Diff(want, doc.Keywords); diff != "" {
 		return fmt.Errorf("manifest keyword order (-want +got):\n%s", diff)
 	}
@@ -332,18 +332,18 @@ func hookaTProviderGuidance(readme, manifest, skill string) error {
 	}
 	var problems []error
 	for _, entry := range []struct{ name, text string }{{"README", readme}, {"manifest description", doc.Description}, {"skill description", desc}} {
-		for _, label := range []string{"Vertex AI", "Gemini API", "Google AI Ultra plan", "Ollama Cloud", "vLLM"} {
+		for _, label := range []string{"Vertex AI", "Gemini API", "Google AI Ultra plan", "Ollama Cloud", "OrcaRouter", "vLLM"} {
 			if !strings.Contains(entry.text, label) {
 				problems = append(problems, fmt.Errorf("%s does not name %s", entry.name, label))
 			}
 		}
 	}
-	for _, token := range []string{"CCP_VERTEX_LOCATION_OVERRIDES", "CCP_VERTEX_PROJECT", "GOOGLE_APPLICATION_CREDENTIALS", "vertex.project", "gemini.apiKey", "CCP_GEMINI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "CCP_GOOGLE_AI_API_KEY", "googleAi.apiKey", "CCP_ANTIGRAVITY_CLIENT_ID", "CCP_ANTIGRAVITY_CLIENT_SECRET", "claude-gemini/*", "claude-antigravity/*", "gemini-gemini-4-carbon", "claude-ollama/gemma4:31b", "CCP_OLLAMA_API_KEY", "OLLAMA_API_KEY", "ollama.apiKey", "https://ollama.com/settings/keys", "CCP_VLLM_BASE_URL", "CCP_VLLM_API_KEY", "CCP_VLLM_ALLOW_HTTP", "VLLM_API_KEY", "vllm.apiKey", "claude-vllm/Qwen/Qwen3-32B", "model_not_in_accessible_catalog", "catalog --refresh", "matches live list"} {
+	for _, token := range []string{"CCP_VERTEX_LOCATION_OVERRIDES", "CCP_VERTEX_PROJECT", "GOOGLE_APPLICATION_CREDENTIALS", "vertex.project", "gemini.apiKey", "CCP_GEMINI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "CCP_GOOGLE_AI_API_KEY", "googleAi.apiKey", "CCP_ANTIGRAVITY_CLIENT_ID", "CCP_ANTIGRAVITY_CLIENT_SECRET", "claude-gemini/*", "claude-antigravity/*", "gemini-gemini-4-carbon", "claude-ollama/gemma4:31b", "CCP_OLLAMA_API_KEY", "OLLAMA_API_KEY", "ollama.apiKey", "https://ollama.com/settings/keys", "CCP_ORCAROUTER_API_KEY", "ORCAROUTER_API_KEY", "orcarouter.apiKey", "CCP_ORCAROUTER_BASE_URL", "CCP_ORCAROUTER_OAUTH_HOST", "https://www.orcarouter.ai/console/token", "claude-orcarouter/auto", "claude-orcarouter/openai/gpt-5", "CCP_VLLM_BASE_URL", "CCP_VLLM_API_KEY", "CCP_VLLM_ALLOW_HTTP", "VLLM_API_KEY", "vllm.apiKey", "claude-vllm/Qwen/Qwen3-32B", "model_not_in_accessible_catalog", "catalog --refresh", "matches live list"} {
 		if !hookaTWholeProviderToken(skill, token) {
 			problems = append(problems, fmt.Errorf("skill lacks whole token %q", token))
 		}
 	}
-	for setting, value := range map[string]string{"CCP_OLLAMA_ENABLED": "0", "ollama.enabled": "false", "CCP_VLLM_ENABLED": "0"} {
+	for setting, value := range map[string]string{"CCP_OLLAMA_ENABLED": "0", "ollama.enabled": "false", "CCP_ORCAROUTER_ENABLED": "0", "orcarouter.enabled": "false", "CCP_VLLM_ENABLED": "0"} {
 		assignment := regexp.MustCompile(`(?:^|[^\w.])` + regexp.QuoteMeta(setting) + "`?" + `(?:\s*[:=]\s*|\s+to\s+)` + "`?" + value + `\b`)
 		if !assignment.MatchString(skill) {
 			problems = append(problems, fmt.Errorf("skill lacks disable setting %s=%s", setting, value))

@@ -1,6 +1,6 @@
 ---
 name: model-gateway
-description: Set up, sign in, route and diagnose the local Model Gateway that puts Codex, Grok, Vertex AI, Gemini API, Google AI Ultra plan, Ollama Cloud, vLLM and other claude-code-proxy models in the Claude Code model picker. Use for gateway setup, login, model routing, missing models or failures.
+description: Set up, sign in, route and diagnose the local Model Gateway that puts Codex, Grok, Vertex AI, Gemini API, Google AI Ultra plan, Ollama Cloud, OrcaRouter, vLLM and other claude-code-proxy models in the Claude Code model picker. Use for gateway setup, login, model routing, missing models or failures.
 ---
 
 # model-gateway
@@ -322,6 +322,7 @@ says it can suspend or terminate accounts for such access. The supported third-p
   then `ollama.apiKey` in the proxy's `config.json`. Whitespace-only values are unset. Disable it with
   `CCP_OLLAMA_ENABLED=0` or `ollama.enabled=false`. With no key or with the provider off, the proxy lists no
   Ollama rows and sends nothing to Ollama.
+- **OrcaRouter** (`orcarouter`): the provider is on by default (`CCP_ORCAROUTER_ENABLED=0` or `orcarouter.enabled=false` turns it off; with no credentials or with the provider off, the proxy lists no OrcaRouter rows and sends nothing to OrcaRouter). Credential precedence is `CCP_ORCAROUTER_API_KEY`, then `ORCAROUTER_API_KEY` from the gateway's starting environment, then `orcarouter.apiKey` in the proxy's `config.json` (create a key at https://www.orcarouter.ai/console/token and restart the gateway after key or configuration changes), then a stored sign-in from `"$HOME/.claude/claude-model-gateway/bin/claude-code-proxy" orcarouter auth login` (or `"$HOME/.claude/claude-model-gateway/bin/claude-code-proxy" orcarouter auth device` without a local browser) against `CCP_ORCAROUTER_OAUTH_HOST` (`orcarouter.oauthHost`). Base URL `CCP_ORCAROUTER_BASE_URL` (`orcarouter.baseUrl`, default `https://api.orcarouter.ai`) must use `https`, or `http` only for a loopback host. `"$HOME/.claude/claude-model-gateway/bin/claude-code-proxy" orcarouter auth status` checks local credentials and settings without contacting OrcaRouter: exit `0` means an API key or stored sign-in is present and settings are valid, exit `1` means neither is configured, and exit `2` means invalid settings, an unusable `orcarouter/auth.json`, or the provider turned off. Only proxies built from the `dev` branch have this provider.
 - **vLLM** (`vllm`): a vLLM server, or a gateway such as LiteLLM that serves the same Messages routes. It has
   no sign-in and no `auth status` command. The provider is off until `CCP_VLLM_BASE_URL` or `vllm.baseUrl`
   names the server, or `CCP_VLLM_ENABLED=1` (`vllm.enabled=true`) turns it on at `http://127.0.0.1:8000`;
@@ -566,6 +567,7 @@ Clearing: this removes the Codex compaction maximum set above:
   namespace and tag, for example `claude-ollama/gemma4:31b` (Sidequest slug `ollama-gemma4-31b`). The bare
   name may route to another provider. These are unmeasured 200k rows without a `[1m]` alias or synthetic-413
   sentry. Do not assume the real model window is 200k or that its overflow produces a gateway 413.
+- **OrcaRouter** (`orcarouter`) is listed dynamically from OrcaRouter's `/v1/models` when credentials are present and forwards Anthropic Messages requests without translation. Every row keeps its `orcarouter/` prefix: built-in routers use a single prefix such as `claude-orcarouter/auto` (Sidequest slug `orcarouter-auto`), custom routers keep `claude-orcarouter/orcarouter/<name>`, and vendor or bare models add one outer `orcarouter/` prefix such as `claude-orcarouter/openai/gpt-5`. Like Ollama Cloud rows they are unmeasured 200k rows without a `[1m]` alias or synthetic-413 sentry, and a name the proxy does not list is not routed to it and falls through to native Anthropic.
 - **vLLM** (`vllm`) is listed live from the server's `/v1/models` each time the proxy lists models. Keep the
   `vllm/` namespace and the served name exactly, including its case and any `/`, for example
   `claude-vllm/Qwen/Qwen3-32B`. Like Ollama Cloud rows they are unmeasured 200k rows without a `[1m]` alias or
@@ -576,7 +578,7 @@ Clearing: this removes the Codex compaction maximum set above:
 
 Vertex AI, Gemini API and Google AI Ultra plan policy rows use the synthetic-413 sentry, normally triggered
 40,000 tokens below the backend window. These windows are not live probes. `context-window` has no provider
-flag for Vertex AI, Gemini API, the Google AI Ultra plan, Ollama Cloud or vLLM.
+flag for Vertex AI, Gemini API, the Google AI Ultra plan, Ollama Cloud, OrcaRouter or vLLM.
 
 Which rows exist depends on what the installed proxy's live `/v1/models` lists and on the gateway's routing
 policy, not on a changelog. Do not promise a provider or row the proxy does not list yet.
@@ -635,7 +637,7 @@ reboots, and for `ensure` and the readiness gate) until `start`:
   only when Codex readiness is ready. `status --json` only moves its ordinary log lines to stderr; it does not
   print a JSON status document.
 - The supervisor judges the proxy's liveness by its `/healthz`, which does not consult provider catalogs.
-  A slow Ollama Cloud, LM Studio or vLLM listing can time out the worker's `/v1/models` readiness check and report
+  A slow Ollama Cloud, OrcaRouter, LM Studio or vLLM listing can time out the worker's `/v1/models` readiness check and report
   `proxy-down` while leaving the last usable listing in place. It does not restart a healthy proxy. If health
   also stops answering, inspect `guardian.log` for the supervisor's bounded restart attempts. Disable an
   unused dynamic provider at the proxy if its catalog repeatedly delays listings.

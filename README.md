@@ -96,6 +96,7 @@ Usage shows paths under `~/.claude/claude-model-gateway` by default. When resolv
 - **Gemini API (`gemini/`)**: uses an API key and Google's Interactions API; paid usage is billed to the key's Google Cloud project.
 - **Google AI Ultra plan (`antigravity/`)**: uses Cloud Code PA and the user's subscription quota, not Google Cloud project billing. Read the [access warning before signing in](plugin/skills/model-gateway/SKILL.md#sign-in-versus-restart).
 - **Ollama Cloud (`ollama/`)**: advertises models dynamically when enabled and a key is configured; use the full model name and tag.
+- **OrcaRouter (`orcarouter/`)**: advertises routers and catalog models dynamically from OrcaRouter's `/v1/models` and forwards Messages requests without translation when enabled and signed in (`orcarouter auth login` or `orcarouter auth device`) or configured with an API key; it needs a `claude-code-proxy` built from its `dev` branch, since no release has it yet.
 - **vLLM (`vllm/`)**: a vLLM server, or a gateway such as LiteLLM in front of it, listed live from its `/v1/models` and called without translation. The provider is off until `CCP_VLLM_BASE_URL`, `CCP_VLLM_ENABLED` or a `vllm` block in the proxy's `config.json` turns it on; it needs a `claude-code-proxy` built from its `dev` branch, since no release has it yet.
 - **Grok (`grok`)**: native Grok message translation and proxy-advertised Grok rows.
 - **Other proxy providers**: Kimi (`kimi`), Cursor (`cursor`), Muse (`muse`), OpenCode Go (`opencode`), local `llama-server` (`local`), and LM Studio (`lmstudio`).
