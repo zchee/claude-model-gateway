@@ -327,6 +327,112 @@ func TestRunCompletionRequests(t *testing.T) {
 	}
 }
 
+func TestRunModelsCompletion(t *testing.T) {
+	tests := map[string]struct {
+		args           []string
+		noDescription  bool
+		wantCandidates []string
+		wantAbsent     []string
+	}{
+		"success: empty arg completes all providers": {
+			args:           []string{"models", ""},
+			wantCandidates: []string{"anthropic\tAnthropic", "vertex\tVertex AI", "vllm\tvLLM"},
+		},
+		"success: prefix v completes vertex and vllm": {
+			args:           []string{"models", "v"},
+			wantCandidates: []string{"vertex\tVertex AI", "vllm\tvLLM"},
+			wantAbsent:     []string{"codex"},
+		},
+		"success: dash prefix completes flags": {
+			args:           []string{"models", "--"},
+			wantCandidates: []string{"--provider\tFilter models by provider", "--json\tRoute log output to stderr"},
+		},
+		"success: provider flag value completes providers": {
+			args:           []string{"models", "--provider", "v"},
+			wantCandidates: []string{"vertex\tVertex AI", "vllm\tvLLM"},
+			wantAbsent:     []string{"codex"},
+		},
+		"success: provider equals value completes providers": {
+			args:           []string{"models", "--provider=v"},
+			wantCandidates: []string{"--provider=vertex\tVertex AI", "--provider=vllm\tvLLM"},
+			wantAbsent:     []string{"--provider=codex"},
+		},
+		"success: second positional completes nothing": {
+			args:       []string{"models", "vertex", ""},
+			wantAbsent: []string{"codex", "vertex", "--provider"},
+		},
+		"success: no description strips tab descriptions": {
+			args:           []string{"models", "v"},
+			noDescription:  true,
+			wantCandidates: []string{"vertex", "vllm"},
+			wantAbsent:     []string{"\t"},
+		},
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			compCmd := "__complete"
+			if tt.noDescription {
+				compCmd = "__completeNoDesc"
+			}
+			var stdout, stderr bytes.Buffer
+			argv := slices.Concat([]string{"model-gateway", compCmd}, tt.args)
+			if status := Run(argv, strings.NewReader(""), &stdout, &stderr, testEnv(nil).lookup, testHome); status != 0 {
+				t.Fatalf("completion status = %d, stderr %q", status, stderr.String())
+			}
+			out := stdout.String()
+			lines := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
+			if len(lines) == 0 {
+				t.Fatalf("empty completion output")
+			}
+			directive := lines[len(lines)-1]
+			if diff := gocmp.Diff(":4", directive); diff != "" {
+				t.Errorf("completion directive mismatch (-want +got):\n%s", diff)
+			}
+			body := strings.Join(lines[:len(lines)-1], "\n")
+			for _, want := range tt.wantCandidates {
+				if !strings.Contains(body, want) {
+					t.Errorf("completion output %q missing %q", body, want)
+				}
+			}
+			for _, unwanted := range tt.wantAbsent {
+				if strings.Contains(body, unwanted) {
+					t.Errorf("completion output %q unexpectedly contained %q", body, unwanted)
+				}
+			}
+		})
+	}
+}
+
+func TestRunModelsInvalidArgs(t *testing.T) {
+	tests := map[string]struct {
+		args []string
+	}{
+		"error: unknown flag":      {args: []string{"--unknown"}},
+		"error: missing value":     {args: []string{"--provider"}},
+		"error: two providers":     {args: []string{"vertex", "codex"}},
+		"error: invalid provider":  {args: []string{"vllm/Qwen/Qwen3-32B"}},
+		"error: flag plus pos arg": {args: []string{"--provider=vertex", "codex"}},
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			var stdin, stdout, stderr bytes.Buffer
+			argv := slices.Concat([]string{"claude-model-gateway", "models"}, tt.args)
+			got := Run(argv, &stdin, &stdout, &stderr, testEnv(nil).lookup, testHome)
+			if got != 2 {
+				t.Errorf("Run(%v) status = %d, want 2", argv, got)
+			}
+			if stdout.Len() != 0 {
+				t.Errorf("stdout = %q, want empty", stdout.String())
+			}
+			if !strings.HasPrefix(stderr.String(), "model-gateway: ") {
+				t.Errorf("stderr = %q, want model-gateway: prefix", stderr.String())
+			}
+		})
+	}
+}
+
 func TestRunVersion(t *testing.T) {
 	tests := map[string]struct {
 		program   string
@@ -595,7 +701,8 @@ const sourceUsage = `usage: <program> <command>
   ensure [--quiet] maintain installed wiring and start unless intentionally stopped
   recover          restore readiness without settings, pin or cache maintenance
   status           show what's running
-  models           show the model list the shim advertises to Claude Code
+  models [<provider> | --provider <provider>]
+                   show the model list the shim advertises to Claude Code, optionally filtered
   catalog [--json] [--refresh] print the sidequest-readable model catalog (<catalog>);
                    --refresh exits non-zero and says why on stderr when it could not write a
                    fresh one, and prints the retained catalog unchanged

@@ -37,7 +37,8 @@ const usage = `usage: %s <command>
   ensure [--quiet] maintain installed wiring and start unless intentionally stopped
   recover          restore readiness without settings, pin or cache maintenance
   status           show what's running
-  models           show the model list the shim advertises to Claude Code
+  models [<provider> | --provider <provider>]
+                   show the model list the shim advertises to Claude Code, optionally filtered
   catalog [--json] [--refresh] print the sidequest-readable model catalog (%s);
                    --refresh exits non-zero and says why on stderr when it could not write a
                    fresh one, and prints the retained catalog unchanged

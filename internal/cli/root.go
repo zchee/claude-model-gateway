@@ -224,6 +224,7 @@ type sourceCommand struct {
 	hidden      bool
 	mode        scanMode
 	flags       []string // Exact presence tokens, or option names in pair mode.
+	validArgsFn cobra.CompletionFunc
 	handle      func(invocation) error
 }
 
@@ -232,6 +233,7 @@ type invocation struct {
 	admit                   func(func() (string, error), func(string) string) (string, bool, error)
 	ctx                     context.Context // The context the root was executed with.
 	name                    string
+	args                    []string
 	scan                    *commandScan // Nil for the early stdin-only dispatch.
 	streams                 argscan.Streams
 	stdin                   io.Reader
@@ -295,9 +297,12 @@ func sourceCommands() []sourceCommand {
 		// lib/commands.js:3028-3032.
 		{
 			name: "models", short: "Show the models advertised to Claude Code", mode: scanNone,
-			handle: adaptStatus(func(ctx context.Context, call cmdctx.Call, _ *commandScan) int {
-				return models.Run(ctx, call)
-			}),
+			validArgsFn: models.CompleteArgs,
+			handle: func(inv invocation) error {
+				return adaptStatus(func(ctx context.Context, call cmdctx.Call, _ *commandScan) int {
+					return models.RunArgs(ctx, call, inv.args)
+				})(inv)
+			},
 		},
 		// lib/commands.js:2078-2080,2097-2100.
 		{
@@ -401,6 +406,7 @@ func newRoot(name string, commands []sourceCommand, p Process) *cobra.Command {
 			Use:                spec.name,
 			Short:              spec.short,
 			Hidden:             spec.hidden,
+			ValidArgsFunction:  spec.validArgsFn,
 			DisableFlagParsing: true,
 			SilenceUsage:       true,
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -413,7 +419,7 @@ func newRoot(name string, commands []sourceCommand, p Process) *cobra.Command {
 					paths: resolver,
 					admit: p.admitStateDir,
 					ctx:   ctx,
-					name:  spec.name, stdin: cmd.InOrStdin(),
+					name:  spec.name, args: args, stdin: cmd.InOrStdin(),
 					lookup: p.Lookup, environ: p.Environ, home: p.Home, cwd: p.Cwd, executable: p.Executable, exit: p.Exit,
 					observeWorkerStartFence: p.ObserveWorkerStartFence,
 				}

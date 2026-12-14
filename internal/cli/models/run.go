@@ -47,6 +47,7 @@ const (
 
 	notRunning  = "model-gateway: shim not running (start it first)\n"
 	invalidJSON = "model-gateway: invalid JSON from shim /v1/models\n"
+	noDataArray = "model-gateway: shim /v1/models response has no data array\n"
 )
 
 var (
@@ -60,6 +61,16 @@ var (
 
 // Run prints the complete shim listing rather than rebuilding it from catalog rows.
 func Run(ctx context.Context, call cmdctx.Call) int {
+	return RunArgs(ctx, call, nil)
+}
+
+// RunArgs prints the shim listing, optionally filtered to models belonging to one provider.
+func RunArgs(ctx context.Context, call cmdctx.Call, args []string) int {
+	provider, err := parseProviderArgs(args)
+	if err != nil {
+		_, _ = io.WriteString(call.Streams.Error, "model-gateway: "+err.Error()+"\n")
+		return 2
+	}
 	body, err := fetchListing(ctx, call.Lookup)
 	if err != nil {
 		_, _ = io.WriteString(call.Streams.Error, notRunning)
@@ -72,6 +83,14 @@ func Run(ctx context.Context, call cmdctx.Call) int {
 	if err != nil {
 		_, _ = io.WriteString(call.Streams.Error, invalidJSON)
 		return 1
+	}
+	if provider != "" {
+		filtered, ok := filterListing(value, provider)
+		if !ok {
+			_, _ = io.WriteString(call.Streams.Error, noDataArray)
+			return 1
+		}
+		value = filtered
 	}
 	document, err := jsonx.EncodeState(value)
 	if err != nil {

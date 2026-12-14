@@ -28,6 +28,19 @@ model-gateway models
 check-json stdout
 stdout 'claude-gpt-6-astra\[1m\]'
 
+model-gateway models codex
+check-json stdout
+stdout 'claude-gpt-6-astra\[1m\]'
+
+model-gateway models --provider=codex
+check-json stdout
+stdout 'claude-gpt-6-astra\[1m\]'
+
+model-gateway models vertex
+check-json stdout
+stdout '"data": \[\]'
+! stdout 'claude-gpt-6-astra'
+
 model-gateway catalog --json
 check-json stdout
 ! stderr 'not implemented'
