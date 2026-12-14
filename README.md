@@ -72,7 +72,7 @@ On macOS these operations support one caller-owned link at `~/.claude` to a call
 | `ensure [--quiet]` | Maintain owned wiring and sync pins. Start the gateway only for an eligible, enabled, wired installation that is not intentionally stopped. `--quiet` emits at most one JSON hook object. If a launch or replacement cannot confirm that the managed proxy port is vacant or owned by this installation, exit 1 with a diagnostic, even in quiet mode. |
 | `recover` | Restore supervisor/worker readiness without modifying settings, pins, or caches. |
 | `status` | Report supervisor, worker, proxy, and Codex readiness state. |
-| `models` | Print the model list advertised on the worker `/v1/models` endpoint. |
+| `models [<provider> \| --provider <provider>]` | Print the model list advertised on the worker `/v1/models` endpoint, optionally filtered to one provider. |
 | `catalog [--json] [--refresh]` | Print (and optionally refresh) the Sidequest-readable model catalog. |
 | `pin [--opus\|--sonnet\|--fable <id\|default>]` | Inspect pin sources or persist per-alias model overrides. |
 | `context-window` | Show or persist per-backend context windows (`--claude`, `--codex`, `--grok`) and compaction thresholds (`--codex-compact-at`, `--grok-compact-at`). |

@@ -375,7 +375,7 @@ The model list is HTTP, not command output. The gateway reads the proxy's listin
 endpoint, and Claude Code discovers the gateway's rows from the gateway's own `GET /v1/models`. Superseded: the
 Node documentation described the list as the output of `claude-code-proxy models`.
 
-- `"$HOME/.claude/claude-model-gateway/bin/claude-model-gateway" models` prints the gateway's whole `/v1/models` document.
+- `"$HOME/.claude/claude-model-gateway/bin/claude-model-gateway" models` prints the gateway's whole `/v1/models` document; passing `<provider>` or `--provider <provider>` (or `--provider=<provider>`) filters its `data` rows to that provider.
 - Claude Code fetches that listing only when it has an API-key or token credential to send. An OAuth-only
   session without a separate discovery credential does not, so it relies on the picker cache the gateway writes:
   `cache/gateway-models.json` under the Claude config directory (`~/.claude/cache/gateway-models.json`, or
