@@ -140,6 +140,7 @@ func TestModelsProviderFilter(t *testing.T) {
     {"id":"claude-gemini/gemini-4-carbon[1m]","display_name":"gemini/gemini-4-carbon (Gemini API)"},
     {"id":"claude-antigravity/gemini-4-carbon[1m]","display_name":"antigravity/gemini-4-carbon (Google AI Ultra plan)"},
     {"id":"claude-ollama/gemma4:31b","display_name":"ollama/gemma4:31b (Ollama Cloud)"},
+    {"id":"claude-orcarouter/auto","display_name":"orcarouter/auto (OrcaRouter)"},
     {"id":"claude-vllm/Qwen/Qwen3-32B","display_name":"vllm/Qwen/Qwen3-32B (vLLM)"},
     {"id":"claude-glm-5.3","display_name":"glm-5.3 (OpenCode)"},
     {"id":"claude-kimi-k4","display_name":"kimi-k4 (Kimi)"},
@@ -203,6 +204,18 @@ func TestModelsProviderFilter(t *testing.T) {
 		"success: ollama with trailing slash matches ollama cloud": {
 			args:    []string{"ollama/"},
 			wantIDs: []string{"claude-ollama/gemma4:31b"},
+		},
+		"success: orcarouter positional": {
+			args:    []string{"orcarouter"},
+			wantIDs: []string{"claude-orcarouter/auto"},
+		},
+		"success: OrcaRouter mixed case": {
+			args:    []string{"OrcaRouter"},
+			wantIDs: []string{"claude-orcarouter/auto"},
+		},
+		"success: orcarouter trailing slash": {
+			args:    []string{"orcarouter/"},
+			wantIDs: []string{"claude-orcarouter/auto"},
 		},
 		"success: vllm positional": {
 			args:    []string{"vllm"},
@@ -308,7 +321,7 @@ func TestModelsProviderFilter(t *testing.T) {
 
 func TestModelsProviderFilterMinimalAndNonListingResponses(t *testing.T) {
 	t.Run("success: minimal rows without display_name fall back to prefix, namespace, and policy", func(t *testing.T) {
-		const body = `{"data":[{"id":"claude-sonnet-5-5"},{"id":"claude-gpt-6-astra[1m]"},{"id":"claude-grok-4.7[1m]"},{"id":"claude-vllm/Qwen/Qwen3-32B"},{"id":"claude-gemini-4-argon[1m]"},{"id":"claude-muse-spark-1.3[1m]"}],"has_more":false}`
+		const body = `{"data":[{"id":"claude-sonnet-5-5"},{"id":"claude-gpt-6-astra[1m]"},{"id":"claude-grok-4.7[1m]"},{"id":"claude-orcarouter/auto"},{"id":"claude-vllm/Qwen/Qwen3-32B"},{"id":"claude-gemini-4-argon[1m]"},{"id":"claude-muse-spark-1.3[1m]"}],"has_more":false}`
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = io.WriteString(w, body)
@@ -317,12 +330,13 @@ func TestModelsProviderFilterMinimalAndNonListingResponses(t *testing.T) {
 		port := serverPort(t, srv)
 
 		want := map[string][]string{
-			"anthropic": {"claude-sonnet-5-5"},
-			"codex":     {"claude-gpt-6-astra[1m]"},
-			"grok":      {"claude-grok-4.7[1m]"},
-			"vllm":      {"claude-vllm/Qwen/Qwen3-32B"},
-			"vertex":    {"claude-gemini-4-argon[1m]"},
-			"muse":      {"claude-muse-spark-1.3[1m]"},
+			"anthropic":  {"claude-sonnet-5-5"},
+			"codex":      {"claude-gpt-6-astra[1m]"},
+			"grok":       {"claude-grok-4.7[1m]"},
+			"orcarouter": {"claude-orcarouter/auto"},
+			"vllm":       {"claude-vllm/Qwen/Qwen3-32B"},
+			"vertex":     {"claude-gemini-4-argon[1m]"},
+			"muse":       {"claude-muse-spark-1.3[1m]"},
 		}
 		for provider, wantIDs := range want {
 			var logBuf, outBuf, errBuf strings.Builder

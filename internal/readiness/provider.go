@@ -120,7 +120,7 @@ func ProviderAuthState(ctx context.Context, provider string, opts ProviderAuthOp
 				return "auth-missing"
 			}
 			return "config-invalid"
-		case "vertex", "antigravity":
+		case "vertex", "antigravity", "orcarouter":
 			return "config-invalid"
 		}
 	}
@@ -343,6 +343,8 @@ func credentialCheck(provider string) string {
 		return "a stored sign-in for the OAuth client in use"
 	case "gemini", "ollama":
 		return "API key presence and " + proxymodels.ProviderLabel(provider) + " settings"
+	case "orcarouter":
+		return "OrcaRouter credentials and settings"
 	case vllmProvider:
 		return "the vLLM server's live model listing"
 	}
@@ -426,11 +428,16 @@ func (o ProviderMessageOptions) proxyReason(state, provider, label string) strin
 			return "The Gemini API needs an API key: set CCP_GEMINI_API_KEY or GEMINI_API_KEY where the gateway starts, or gemini.apiKey in " + o.configFile() + ". GOOGLE_API_KEY is not read, and neither are CCP_GOOGLE_AI_API_KEY and googleAi.apiKey. Then restart the gateway: " + o.restartHint() + ". `\"" + o.ProxyBinary + "\" gemini auth status` shows which source is used."
 		case "ollama":
 			return "Ollama Cloud needs an API key: create one at https://ollama.com/settings/keys, then set CCP_OLLAMA_API_KEY or OLLAMA_API_KEY where the gateway starts, or ollama.apiKey in " + o.configFile() + ". Then restart the gateway: " + o.restartHint() + ". `\"" + o.ProxyBinary + "\" ollama auth status` shows which source is used."
+		case "orcarouter":
+			return "claude-code-proxy has no OrcaRouter credentials: sign in with `\"" + o.ProxyBinary + "\" orcarouter auth login` (or `\"" + o.ProxyBinary + "\" orcarouter auth device` without a local browser), or create an API key at https://www.orcarouter.ai/console/token and set CCP_ORCAROUTER_API_KEY or ORCAROUTER_API_KEY where the gateway starts, or orcarouter.apiKey in " + o.configFile() + " (then restart the gateway: " + o.restartHint() + "). `\"" + o.ProxyBinary + "\" orcarouter auth status` shows which source is used."
 		}
 		return "claude-code-proxy has no " + label + " sign-in. Run `\"" + o.ProxyBinary + "\" " + provider + " auth login`."
 	case "auth-unknown":
 		if provider == "gemini" || provider == "ollama" {
 			return "claude-code-proxy could not report " + label + " API key and settings status."
+		}
+		if provider == "orcarouter" {
+			return "claude-code-proxy could not report " + label + " credential and settings status."
 		}
 		return "claude-code-proxy could not report " + label + " sign-in status."
 	case "config-invalid":
@@ -443,6 +450,8 @@ func (o ProviderMessageOptions) proxyReason(state, provider, label string) strin
 			return "claude-code-proxy reports an invalid " + label + " setting. Run `\"" + o.ProxyBinary + "\" gemini auth status` to see which one, then correct the CCP_GEMINI_* variable where the gateway starts, or the gemini section of " + o.configFile() + "."
 		case "ollama":
 			return "claude-code-proxy reports an invalid " + label + " setting, or the provider turned off, where this check runs. Run `\"" + o.ProxyBinary + "\" ollama auth status` to see which, then correct CCP_OLLAMA_BASE_URL or CCP_OLLAMA_ENABLED where the gateway starts, or the ollama section of " + o.configFile() + "."
+		case "orcarouter":
+			return "claude-code-proxy reports an invalid " + label + " setting, a stored sign-in it cannot use, or the provider turned off, where this check runs. Run `\"" + o.ProxyBinary + "\" orcarouter auth status` to see which: sign in again with `\"" + o.ProxyBinary + "\" orcarouter auth login`, or correct CCP_ORCAROUTER_ENABLED, CCP_ORCAROUTER_BASE_URL, CCP_ORCAROUTER_OAUTH_HOST, CCP_ORCAROUTER_API_KEY or ORCAROUTER_API_KEY where the gateway starts, or the orcarouter section of " + o.configFile() + "."
 		default:
 			return "claude-code-proxy reports a missing or invalid " + label + " setting. Run `\"" + o.ProxyBinary + "\" " + provider + " auth status` to see which setting."
 		}

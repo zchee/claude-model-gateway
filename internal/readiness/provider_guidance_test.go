@@ -43,6 +43,13 @@ func TestProviderGuidance(t *testing.T) {
 			invalid:   []string{`"` + opts.ProxyBinary + `" ollama auth status`, "CCP_OLLAMA_BASE_URL", "CCP_OLLAMA_ENABLED"},
 			forbidden: []string{`" ollama auth login`, "has no Ollama Cloud sign-in", `node "`},
 		}},
+		"success: orcarouter offers login, device and api key remedies": {guidance{
+			provider: "orcarouter", label: "OrcaRouter", doctorReady: "authenticated",
+			ready:     []string{"OrcaRouter credentials and settings"},
+			missing:   []string{`"` + opts.ProxyBinary + `" orcarouter auth login`, `"` + opts.ProxyBinary + `" orcarouter auth device`, "https://www.orcarouter.ai/console/token", "CCP_ORCAROUTER_API_KEY", "ORCAROUTER_API_KEY", "orcarouter.apiKey", `"` + opts.CommandPath + `" stop`, `"` + opts.CommandPath + `" start`},
+			invalid:   []string{`"` + opts.ProxyBinary + `" orcarouter auth status`, "orcarouter auth login", "CCP_ORCAROUTER_ENABLED", "CCP_ORCAROUTER_BASE_URL", "CCP_ORCAROUTER_OAUTH_HOST", "CCP_ORCAROUTER_API_KEY", "ORCAROUTER_API_KEY", "orcarouter section", "config.json"},
+			forbidden: []string{`node "`},
+		}},
 		"error: failed status yields unknown": {},
 	}
 	for name, tt := range tests {
@@ -100,6 +107,7 @@ func assertFailedProviderStatus(t *testing.T, healthy readiness.SharedChecks, ms
 			{"antigravity", "auth-unknown", nil, true},
 			{"gemini", "auth-unknown", nil, true},
 			{"ollama", "auth-unknown", nil, true},
+			{"orcarouter", "auth-unknown", nil, true},
 			{"vllm", "ready", nil, false},
 			{"vertex", "config-invalid", nil, false},
 			{"opencode", "ready", map[string]string{"OPENCODE_API_KEY": "fixture"}, false},

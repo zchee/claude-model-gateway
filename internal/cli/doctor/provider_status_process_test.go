@@ -51,6 +51,11 @@ func TestProviderStatusOutput(t *testing.T) {
 			{provider: "ollama", exit: 2, stdout: "Invalid Ollama Cloud setting CCP_OLLAMA_BASE_URL: must use https (plain http only for a loopback host)\n", status: invalid},
 			{provider: "ollama", exit: 2, stdout: "Ollama Cloud is turned off by CCP_OLLAMA_ENABLED or ollama.enabled in config.json; set CCP_OLLAMA_ENABLED=1 to turn it on\n", status: invalid},
 		}},
+		"success: orcarouter status uses exit one for missing and exit two for invalid or disabled": {[]doctorStatusCase{
+			{provider: "orcarouter", status: "authenticated"},
+			{provider: "orcarouter", exit: 1, stdout: "Authenticated: false\n", status: missing, need: []string{"OrcaRouter", "orcarouter auth login", "orcarouter auth device", "CCP_ORCAROUTER_API_KEY"}},
+			{provider: "orcarouter", exit: 2, stdout: "Invalid OrcaRouter setting\n", status: invalid, need: []string{"OrcaRouter", "orcarouter auth status", "CCP_ORCAROUTER_ENABLED", "CCP_ORCAROUTER_BASE_URL"}},
+		}},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -76,7 +81,7 @@ func TestProviderStatusProcessBoundaries(t *testing.T) {
 		boundaries bool
 	}{
 		"error: only complete stdout lines distinguish missing keys": {[]string{"gemini", "ollama"}, true},
-		"error: exit two marker is provider specific":                {[]string{"vertex", "kimi", "google-ai"}, false},
+		"error: exit two marker is provider specific":                {[]string{"vertex", "orcarouter", "kimi", "google-ai"}, false},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -87,7 +92,7 @@ func TestProviderStatusProcessBoundaries(t *testing.T) {
 					}
 				} else {
 					want := "status unavailable"
-					if p == "vertex" {
+					if p == "vertex" || p == "orcarouter" {
 						want = "NOT CONFIGURED ("
 					}
 					checkDoctorStatus(t, doctorStatusCase{provider: p, exit: 2, stdout: doctorKeyMissingLine + "\n", status: want})
@@ -120,7 +125,7 @@ func doctorStatusBoundaries(provider string) []doctorStatusCase {
 
 func checkDoctorStatus(t *testing.T, v doctorStatusCase) {
 	t.Helper()
-	model := map[string]string{"gemini": "gemini/gemini-4-carbon", "ollama": "ollama/gemma4:31b", "antigravity": "antigravity/gemini-4-carbon", "vertex": "gemini-4-argon", "kimi": "kimi-k3", "google-ai": "google-ai/gemini-4-carbon"}[v.provider]
+	model := map[string]string{"gemini": "gemini/gemini-4-carbon", "ollama": "ollama/gemma4:31b", "orcarouter": "orcarouter/auto", "antigravity": "antigravity/gemini-4-carbon", "vertex": "gemini-4-argon", "kimi": "kimi-k3", "google-ai": "google-ai/gemini-4-carbon"}[v.provider]
 	listing := fmt.Sprintf(`{"data":[{"id":"%s","display_name":"%s (%s)"}]}`, model, model, v.provider)
 	f := docCliTNewFixture(t, docCliTOptions{proxyModelsBody: listing, missingClaudeBin: true})
 	if v.provider == "vertex" {

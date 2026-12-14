@@ -109,6 +109,18 @@ func TestParseListing(t *testing.T) {
 				{ID: "vllm/cyber-planner", Provider: "vllm"},
 			},
 		},
+		"success: OrcaRouter rows keep router and vendor paths": {
+			rows: `[
+				{"id":"orcarouter/auto","display_name":"orcarouter/auto (orcarouter)"},
+				{"id":"orcarouter/openai/gpt-5","display_name":"orcarouter/openai/gpt-5 (orcarouter)"},
+				{"id":"orcarouter/orcarouter/team","display_name":"orcarouter/orcarouter/team (orcarouter)"}
+			]`,
+			want: []proxymodels.Route{
+				{ID: "orcarouter/auto", Provider: "orcarouter"},
+				{ID: "orcarouter/openai/gpt-5", Provider: "orcarouter"},
+				{ID: "orcarouter/orcarouter/team", Provider: "orcarouter"},
+			},
+		},
 		"success: only a well-formed suffix attributes a provider": {
 			rows: `[{"id":"a","display_name":"a (MixedCase)"},{"id":"b","display_name":"b (-x)"},{"id":"c","display_name":"c (x.y)"},{"id":"d","display_name":"d (x) trailing"},{"id":"gpt-other","display_name":"gpt-other (7-new)"}]`,
 			want: []proxymodels.Route{{ID: "gpt-other", Provider: "7-new"}},
@@ -149,6 +161,7 @@ func TestProviderLabel(t *testing.T) {
 		"success: antigravity": {"antigravity", "Google AI Ultra plan"},
 		"success: gemini":      {"gemini", "Gemini API"},
 		"success: ollama":      {"ollama", "Ollama Cloud"},
+		"success: orcarouter":  {"orcarouter", "OrcaRouter"},
 		"success: vllm":        {"vllm", "vLLM"},
 		"success: vertex":      {"vertex", "Vertex AI"}, "success: empty": {"", "Proxy"},
 		"success: capitalize constructor provider": {"constructor", "Constructor"},
@@ -204,6 +217,7 @@ func TestDisplayName(t *testing.T) {
 		"success: antigravity": {"antigravity/gemini-4-carbon", "antigravity", "antigravity/gemini-4-carbon (Google AI Ultra plan)"},
 		"success: gemini":      {"gemini/gemini-4-carbon", "gemini", "gemini/gemini-4-carbon (Gemini API)"},
 		"success: ollama":      {"ollama/gemma4:31b", "ollama", "ollama/gemma4:31b (Ollama Cloud)"},
+		"success: orcarouter":  {"orcarouter/auto", "orcarouter", "orcarouter/auto (OrcaRouter)"},
 		"success: vllm":        {"vllm/Qwen/Qwen3-32B", "vllm", "vllm/Qwen/Qwen3-32B (vLLM)"},
 	}
 	for name, tt := range tests {

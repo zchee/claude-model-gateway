@@ -54,6 +54,16 @@ func TestProviderStatusProcess(t *testing.T) {
 			}
 		})
 	}
+	t.Run("success: catalog reads orcarouter status codes", func(t *testing.T) {
+		for _, v := range []catalogStatusCase{
+			{name: "authenticated", provider: "orcarouter", stdout: "Authenticated: true\n", state: "ready", readyCheck: "OrcaRouter credentials and settings"},
+			{name: "missing", provider: "orcarouter", exit: 1, stdout: "Authenticated: false\n", state: "auth-missing"},
+			{name: "invalid", provider: "orcarouter", exit: 2, stdout: "Invalid OrcaRouter setting\n", state: "config-invalid"},
+			{name: "empty", provider: "orcarouter", exit: 2, state: "config-invalid"},
+		} {
+			checkCatalogStatus(t, v)
+		}
+	})
 }
 
 func TestProviderStatusProcessBoundaries(t *testing.T) {
@@ -62,7 +72,7 @@ func TestProviderStatusProcessBoundaries(t *testing.T) {
 		boundaries bool
 	}{
 		"error: only complete stdout lines distinguish missing keys": {[]string{"gemini", "ollama"}, true},
-		"error: exit two marker is provider specific":                {[]string{"vertex", "kimi", "google-ai"}, false},
+		"error: exit two marker is provider specific":                {[]string{"vertex", "orcarouter", "kimi", "google-ai"}, false},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -73,7 +83,7 @@ func TestProviderStatusProcessBoundaries(t *testing.T) {
 					}
 				} else {
 					state := "auth-unknown"
-					if p == "vertex" {
+					if p == "vertex" || p == "orcarouter" {
 						state = "config-invalid"
 					}
 					checkCatalogStatus(t, catalogStatusCase{provider: p, exit: 2, stdout: catalogKeyMissingLine + "\n", state: state})
@@ -107,11 +117,12 @@ func catalogStatusBoundaries(provider string) []catalogStatusCase {
 func checkCatalogStatus(t *testing.T, v catalogStatusCase) {
 	t.Helper()
 	models := map[string][]string{
-		"gemini":    {"gemini/gemini-4-carbon", "gemini/gemini-4-neon"},
-		"ollama":    {"ollama/gemma4:31b", "ollama/glm-5.3-flash"},
-		"vertex":    {"gemini-4-argon", "gemini-4-carbon"},
-		"kimi":      {"kimi-k3"},
-		"google-ai": {"google-ai/gemini-4-carbon"},
+		"gemini":     {"gemini/gemini-4-carbon", "gemini/gemini-4-neon"},
+		"ollama":     {"ollama/gemma4:31b", "ollama/glm-5.3-flash"},
+		"orcarouter": {"orcarouter/auto", "orcarouter/openai/gpt-5"},
+		"vertex":     {"gemini-4-argon", "gemini-4-carbon"},
+		"kimi":       {"kimi-k3"},
+		"google-ai":  {"google-ai/gemini-4-carbon"},
 	}[v.provider]
 	var proxyRows, ids []string
 	for _, model := range models {

@@ -139,6 +139,8 @@ func ProviderLabel(provider string) string {
 		return "Ollama Cloud"
 	case "opencode":
 		return "OpenCode"
+	case "orcarouter":
+		return "OrcaRouter"
 	case "vertex":
 		return "Vertex AI"
 	case "vllm":
