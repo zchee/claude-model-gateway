@@ -73,6 +73,7 @@ func expectedRows() []policy.Model {
 	for id := range strings.FieldsSeq("muse-spark-1.3 muse-spark-1.2 muse-wonder-1.0 muse-wonder-full-1.0 muse-ember-1.0") {
 		add("muse", "proxy", id, 1007997, 1000000, "claude-code-proxy dev 1b2e80b 2026-11-10 docs/providers/muse.md (context 1007997, max output 128000 for every Muse model); not a live probe")
 	}
+	add("muse", "proxy", "muse-ember-1.1", 1007997, 1000000, "claude-code-proxy dev 7355580 2026-12-16 docs/providers/muse.md (context 1007997, max output 128000 for muse-ember-1.1); not a live probe")
 	source := "models.dev google-vertex 2026-11-12"
 	vertex := func(window, advertised int64, prefix, ids string) {
 		for id := range strings.FieldsSeq(ids) {
@@ -100,6 +101,9 @@ func expectedRows() []policy.Model {
 	source = "claude-code-proxy dev c31326c 2026-11-12 docs/providers/vertex.md, quoting Google's input limit"
 	vertex(922000, 922000, "vertex/openai/", "gpt-6-astra gpt-6.1-sol gpt-6.1-terra gpt-6-luna")
 	vertex(1048576, 1000000, "vertex/meta/", "muse-spark-1.3 muse-wonder-1.0 muse-ember-1.0")
+	source = "claude-code-proxy dev 1040866 2026-12-16 docs/providers/vertex.md, quoting Google's input limit for the model family"
+	vertex(922000, 922000, "vertex/openai/", "gpt-6.3-astra gpt-6.2-astra gpt-6.2-sol")
+	vertex(1048576, 1000000, "vertex/meta/", "muse-ember-1.1")
 	proxy := func(backend string, window int64, ids string) {
 		for id := range strings.FieldsSeq(ids) {
 			add(backend, "proxy", backend+"/"+id, window, min(window, 1000000), fmt.Sprintf("%s (context %d); not a live probe", source, window))

@@ -32,6 +32,8 @@ const (
 	vertexNew          = "models.dev google-vertex 2026-11-25"
 	vertexProxy        = "claude-code-proxy dev c31326c 2026-11-12 docs/providers/vertex.md, quoting Google's input limit"
 	vertexCyber        = "Google Cloud model page for gemini-3.8-flash-cyber 2026-12-09"
+	vertexPartners     = "claude-code-proxy dev 1040866 2026-12-16 docs/providers/vertex.md, quoting Google's input limit for the model family"
+	museEmber11        = "claude-code-proxy dev 7355580 2026-12-16 docs/providers/muse.md (context 1007997, max output 128000 for muse-ember-1.1); not a live probe"
 	antigravityCatalog = "Google's model list as claude-code-proxy dev 33d6cad 2026-12-03 docs/providers/antigravity.md quotes it"
 	antigravityNeon    = "Google's Antigravity documentation (\"up to 512K\" for Gemini 4 Neon, read as 512000) as claude-code-proxy dev 33d6cad 2026-12-03 docs/providers/antigravity.md quotes it, below the 1048576 of Google's model list"
 	geminiCatalog      = "models.dev google 2026-12-03"
@@ -67,6 +69,7 @@ var modelRows = [...]Model{
 	measured("muse", "proxy", "muse-wonder-1.0", 1007997, clientLimit, museEvidence),
 	measured("muse", "proxy", "muse-wonder-full-1.0", 1007997, clientLimit, museEvidence),
 	measured("muse", "proxy", "muse-ember-1.0", 1007997, clientLimit, museEvidence),
+	measured("muse", "proxy", "muse-ember-1.1", 1007997, clientLimit, museEmber11),
 	vertex("gemini-4-argon", 1048576, vertexCatalog),
 	vertex("vertex/gemini-4-argon", 1048576, vertexCatalog),
 	vertex("gemini-4-carbon", 1048576, vertexCatalog),
@@ -118,6 +121,10 @@ var modelRows = [...]Model{
 	vertex("vertex/meta/muse-spark-1.3", 1048576, vertexProxy),
 	vertex("vertex/meta/muse-wonder-1.0", 1048576, vertexProxy),
 	vertex("vertex/meta/muse-ember-1.0", 1048576, vertexProxy),
+	vertex("vertex/openai/gpt-6.3-astra", 922000, vertexPartners),
+	vertex("vertex/openai/gpt-6.2-astra", 922000, vertexPartners),
+	vertex("vertex/openai/gpt-6.2-sol", 922000, vertexPartners),
+	vertex("vertex/meta/muse-ember-1.1", 1048576, vertexPartners),
 	proxyMeasured("antigravity", "antigravity/gemini-4-hydrogen", 1048576, antigravityCatalog),
 	proxyMeasured("antigravity", "antigravity/gemini-4-carbon", 1048576, antigravityCatalog),
 	proxyMeasured("antigravity", "antigravity/gemini-pro-orchestrator-carbon", 1048576, antigravityCatalog),
