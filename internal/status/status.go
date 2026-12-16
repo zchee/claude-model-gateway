@@ -28,6 +28,9 @@ import (
 type Snapshot struct {
 	Shim  shimstate.Shim
 	Codex readiness.CodexReadiness
+	// ProxyHealthz is whether the installed proxy answered its /healthz after its /v1/models gave no listing. It is
+	// false whenever the listing answered, or no proxy is installed, since /healthz is then not asked.
+	ProxyHealthz bool
 }
 
 // Read samples shim state and the local proxy/auth checks for the status report.

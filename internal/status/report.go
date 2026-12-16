@@ -31,6 +31,7 @@ import (
 	"github.com/zchee/claude-model-gateway/internal/ownership"
 	"github.com/zchee/claude-model-gateway/internal/pins"
 	"github.com/zchee/claude-model-gateway/internal/policy"
+	"github.com/zchee/claude-model-gateway/internal/readiness"
 	"github.com/zchee/claude-model-gateway/internal/shimstate"
 )
 
@@ -66,8 +67,12 @@ func reportLines(call cmdctx.Call, snapshot Snapshot, opts ReportOptions) ([]str
 	checks := codex.Checks
 
 	proxy := "DOWN"
-	if checks != nil && checks.ProxyModels {
+	switch {
+	case checks != nil && checks.ProxyModels:
 		proxy = "answering /v1/models"
+	case snapshot.ProxyHealthz:
+		// The proxy runs, so it is not down; Codex readiness still fails, as dispatch needs the listing.
+		proxy = "running (/healthz answers), but /v1/models gave no model list within " + numberText(readiness.ProxyModelsTimeout.Seconds()) + " s"
 	}
 	lines := []string{"proxy (claude-code-proxy) on :" + numberText(config.ProxyPort.Get(call.Lookup)) + ": " + proxy}
 	// The model and recovery lines follow the readiness's own shim check, which the same health document decided,

@@ -59,6 +59,8 @@ type inputs struct {
 	// redirect, and keeps its answer for the caller (sampleAnswer). Nil keeps the check exactly as ProbeProxyAndAuth
 	// makes it.
 	listing *readiness.ListingBudget
+	// proxyHealthzURL is the installed proxy's /healthz, asked only when its /v1/models gave no listing.
+	proxyHealthzURL string
 }
 
 // sampleInputs resolves the state root, the three ports, the installed proxy and the advice command of the call.
@@ -91,7 +93,9 @@ func sampleInputs(call cmdctx.Call) (inputs, error) {
 	// used, so that the call's probe budget bounds both the classification of the public port and the identity sample
 	// of the recorded supervisor.
 	authority := ownership.Authority{Records: ownership.Store{Root: state}, Probe: new(procinfo.New(call.Lookup)), Legacy: legacy}
+	proxyOrigin := "http://127.0.0.1:" + numberText(config.ProxyPort.Get(call.Lookup))
 	return inputs{
+		proxyHealthzURL: proxyOrigin + "/healthz",
 		shim: shimstate.Reader{
 			Authority:  authority,
 			PublicPort: uint16(public),
@@ -100,7 +104,7 @@ func sampleInputs(call cmdctx.Call) (inputs, error) {
 		},
 		probe: readiness.ProxyAuthProbe{
 			ProxyBinary:    proxyBinary(state),
-			ProxyModelsURL: "http://127.0.0.1:" + numberText(config.ProxyPort.Get(call.Lookup)) + "/v1/models",
+			ProxyModelsURL: proxyOrigin + "/v1/models",
 			RunAuthStatus:  authStatusRunner(call),
 		},
 		options: readiness.CodexReadinessOptions{
@@ -187,11 +191,18 @@ func (in inputs) sampleAnswer(ctx context.Context) (Snapshot, readiness.ProxyMod
 		codex.Ready, codex.State = false, "legacy-node"
 		codex.Message = "The Node plugin holds the public listener; the installed Go gateway is not serving."
 	}
+	// A proxy that was asked for its listing and gave none may still be running, its listing held up by a slow
+	// provider catalog. Its /healthz, which asks no provider, tells that apart from a proxy that is gone. It is asked
+	// only then, after both halves are joined, so that a proxy that lists its models is asked nothing more.
+	var proxyHealthz bool
+	if checked.ProxyBinary && !checked.ProxyModels {
+		proxyHealthz = proxyHealthzAnswers(ctx, in.proxyHealthzURL)
+	}
 	// The classification reads the upstream holds; a caller that ended while it ran gets its error, not a snapshot.
 	if err := ctx.Err(); err != nil {
 		return Snapshot{}, readiness.ProxyModelsAnswer{}, err
 	}
-	return Snapshot{Shim: shim, Codex: codex}, answer, nil
+	return Snapshot{Shim: shim, Codex: codex, ProxyHealthz: proxyHealthz}, answer, nil
 }
 
 // stateRoot returns the call's clean absolute state root; the ownership records and every state file are read

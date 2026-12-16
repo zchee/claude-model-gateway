@@ -56,6 +56,8 @@ type ProxyAuthProbe struct {
 const (
 	// proxyModelsTimeout bounds the /v1/models answer the shared check waits for (lib/request-worker.js:56-61).
 	proxyModelsTimeout = 2 * time.Second
+	// ProxyModelsTimeout is proxyModelsTimeout for a report that names it.
+	ProxyModelsTimeout = proxyModelsTimeout
 	// maxProxyModelsBody bounds the /v1/models body the shared check reads.
 	maxProxyModelsBody = 1 << 20
 	// statusTimeout bounds one auth status command, as the source's execFile timeout does

@@ -537,6 +537,8 @@ func statCoreTTestReport(t *testing.T) {
 		health string
 		// codex is the snapshot's readiness.
 		codex readiness.CodexReadiness
+		// proxyHealthz is the snapshot's record that the proxy answered /healthz after its listing failed.
+		proxyHealthz bool
 		// want is the report, line by line, with {proxy}, {public} and {listing} standing for the row's ports.
 		want []string
 	}{
@@ -574,6 +576,22 @@ func statCoreTTestReport(t *testing.T) {
 			codex:  readiness.CodexReadiness{State: "proxy-down", Message: statCoreTProxyDownMessage, Checks: statCoreTChecks(false, true, true)},
 			want: slices.Concat([]string{
 				"proxy (claude-code-proxy) on :{proxy}: DOWN",
+				"models advertised to Claude Code: 12",
+				"proxy recovery: shim supervisor probes /healthz and restarts a proxy that stops answering it, with bounded backoff",
+				"shim (model router) on :{listing}: running-ours (serving 1.2.3)",
+				"Codex readiness: proxy-down",
+				statCoreTProxyDownMessage,
+			}, statCoreTDefaultTail()),
+		},
+		// Rejects a report that calls a proxy down when it answers /healthz and only its listing is held up, and one
+		// that drops the readiness state and message, which still say Codex cannot be dispatched.
+		"success: a proxy that answers /healthz but gives no listing is reported running, not down": {
+			owner:        ours,
+			health:       running,
+			codex:        readiness.CodexReadiness{State: "proxy-down", Message: statCoreTProxyDownMessage, Checks: statCoreTChecks(false, true, true)},
+			proxyHealthz: true,
+			want: slices.Concat([]string{
+				"proxy (claude-code-proxy) on :{proxy}: running (/healthz answers), but /v1/models gave no model list within 2 s",
 				"models advertised to Claude Code: 12",
 				"proxy recovery: shim supervisor probes /healthz and restarts a proxy that stops answering it, with bounded backoff",
 				"shim (model router) on :{listing}: running-ours (serving 1.2.3)",
@@ -809,8 +827,9 @@ func statCoreTTestReport(t *testing.T) {
 			owner := tt.owner
 			owner.Reason = ports.Replace(owner.Reason)
 			snapshot := status.Snapshot{
-				Shim:  shimstate.Decide(shimstate.Evidence{Owner: owner, Health: statCoreTHealth(t, tt.health)}),
-				Codex: tt.codex,
+				Shim:         shimstate.Decide(shimstate.Evidence{Owner: owner, Health: statCoreTHealth(t, tt.health)}),
+				Codex:        tt.codex,
+				ProxyHealthz: tt.proxyHealthz,
 			}
 
 			if !statCoreTReport(t, f.call(), snapshot) {
