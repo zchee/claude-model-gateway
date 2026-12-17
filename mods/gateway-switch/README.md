@@ -64,6 +64,18 @@ left alone; one already pointed at the gateway counts as wired.
   and the env step reaches a health probe that gets no answer, the message
   ends with up to two of the last non-empty lines of captured stderr,
   trimmed and joined with `; `.
+- **Picker cache.** Claude Code lists gateway models in `/model` from Model
+  Gateway's discovery cache (`gateway-models.json` under `cache/` in the
+  Claude config directory), and the gateway creates a missing cache only
+  for a caller whose effective base URL is the gateway, which a session
+  this mod wires is not. So after each wiring, when that file does not
+  exist, the mod runs `model-gateway catalog --refresh` in the background
+  with `ANTHROPIC_BASE_URL` set to the wired address for that one process;
+  no settings file is written. A toast says when the cache was written.
+  Nothing is attempted while the gateway reports a problem behind it,
+  since the refresh would then keep the cache as it is. A refresh that
+  writes no cache is noted in the debug log and tried again at the next
+  wiring, not by the periodic checks.
 - **Teammates.** Since 2.1.301 Claude Code starts a tmux teammate with every
   variable a person's plugin wrote set back to the value it had before the
   write, so `/gateway on` in a lead never reaches the teammates it spawns:
@@ -222,7 +234,11 @@ still have no `/remote-control`; a toast says so.
 - The `/model` picker shows gateway rows from Model Gateway's discovery
   cache (`~/.claude/cache/gateway-models.json`), which Claude Code reads
   only while the base URL matches it; models the gateway added since the
-  cache was written appear after a session that started wired.
+  cache was written appear after a session that started wired. The mod
+  creates a missing cache (see Picker cache above); whether a running
+  session lists the rows of a cache created after it started is not
+  verified, so the toast says to restart Claude Code if `/model` shows
+  none.
 
 ## Tests
 

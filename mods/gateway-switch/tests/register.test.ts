@@ -10,6 +10,7 @@ const PID = 4242
 const PROJECT = '/home/me/.claude/projects/-work-repo'
 const LEAD = 'lead-session-7'
 const LEADS = '/home/me/.claude/gateway-switch/leads'
+const PICKER_CACHE = '/home/me/.claude/cache/gateway-models.json'
 
 /** `ps -o command=` of a tmux teammate as Claude Code 2.1.303 starts it. */
 const TEAMMATE_COMMAND = `/Users/me/.local/bin/claude --agent-id envprobe@session-lead --agent-name envprobe --team-name session-lead --agent-color blue --parent-session-id ${LEAD} --dangerously-skip-permissions --model claude-gpt-6.1-sol-fast[1m]\n`
@@ -57,6 +58,11 @@ type World = {
   pointerPid: number | undefined
   runs: string[][]
   timeouts: (number | undefined)[]
+  /** The variables each run set over the host's environment. */
+  runEnvs: (Record<string, string> | undefined)[]
+  /** Whether `catalog --refresh` writes the picker cache. */
+  catalogWritesCache: boolean
+  catalogGate: Promise<void> | undefined
   toasts: string[]
   leadFilesAtToasts: (string | undefined)[]
   leadWrites: string[]
@@ -100,6 +106,9 @@ function worldOf(on: On, env: Record<string, string> = {}): World {
     pointerPid: undefined,
     runs: [],
     timeouts: [],
+    runEnvs: [],
+    catalogWritesCache: true,
+    catalogGate: undefined,
     toasts: [],
     leadFilesAtToasts: [],
     leadWrites: [],
@@ -116,7 +125,7 @@ function worldOf(on: On, env: Record<string, string> = {}): World {
     envExitCode: 0,
     envStdout: ENV_STDOUT,
     psStdout: '/Users/me/.local/bin/claude --model claude-opus-5-5\n',
-    files: new Map(),
+    files: new Map([[PICKER_CACHE, '{}']]),
     ensureGate: undefined,
     ensureExitCode: 0,
     ensureStderr: '',
@@ -143,11 +152,17 @@ function worldOf(on: On, env: Record<string, string> = {}): World {
   on('process.run', async ($, e) => {
     world.runs.push([...e.argv])
     world.timeouts.push(e.init?.timeoutMs)
+    world.runEnvs.push(e.init?.env)
     if (e.argv[0] === 'ps') {
       const isOwn = e.argv.at(-1) === String(PID)
       return { value: { exitCode: isOwn ? 0 : 1, stdout: isOwn ? world.psStdout : '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
     }
     if (world.unstartable !== undefined && e.argv.includes(world.unstartable)) return { deny: 'ENOENT: executable not found' }
+    if (e.argv.includes('catalog')) {
+      await world.catalogGate
+      if (world.catalogWritesCache) world.files.set(PICKER_CACHE, '{}')
+      return { value: { exitCode: world.catalogWritesCache ? 0 : 1, stdout: '', stderr: world.catalogWritesCache ? '' : 'discovery cache: kept\n', isStdoutTruncated: false, isStderrTruncated: false } }
+    }
     const isEnsure = e.argv.includes('ensure')
     if (isEnsure) await world.ensureGate
     const isEnv = e.argv.includes('env')
@@ -823,6 +838,97 @@ describe('/gateway', () => {
   })
 })
 
+describe('/model picker cache', () => {
+  const catalogRuns = (world: World) => gatewayRunsOf(world).filter((args) => args[0] === 'catalog')
+
+  test('success: a missing cache is created by catalog --refresh with the wired address exported to it alone', async ($, on) => {
+    const clock = mock.clock(on)
+    const world = worldOf(on)
+    world.files.delete(PICKER_CACHE)
+    await startSession($)
+
+    expect(await gateway($, 'on')).toMatch(/^requests now go through/)
+    await clock.settle()
+
+    expect(catalogRuns(world)).toEqual([['catalog', '--refresh']])
+    const index = world.runs.findIndex((argv) => argv.includes('catalog'))
+    expect({ env: world.runEnvs[index], timeoutMs: world.timeouts[index] }).toEqual({ env: { ANTHROPIC_BASE_URL: GATEWAY }, timeoutMs: 120_000 })
+    expect(world.files.has(PICKER_CACHE)).toBe(true)
+    expect(world.toasts.at(-1)).toMatch(/wrote the \/model picker cache/)
+  })
+
+  test('success: an existing cache is left to the gateway', async ($, on) => {
+    const clock = mock.clock(on)
+    const world = worldOf(on)
+    await startSession($)
+
+    expect(await gateway($, 'on')).toMatch(/^requests now go through/)
+    await clock.settle()
+
+    expect(catalogRuns(world)).toEqual([])
+  })
+
+  test('success: /gateway on answers before the refresh finishes', async ($, on) => {
+    const clock = mock.clock(on)
+    const world = worldOf(on)
+    world.files.delete(PICKER_CACHE)
+    let release!: () => void
+    world.catalogGate = new Promise((resolve) => {
+      release = resolve
+    })
+    await startSession($)
+
+    expect(await gateway($, 'on')).toMatch(/^requests now go through/)
+    expect(world.files.has(PICKER_CACHE), 'the refresh is still running').toBe(false)
+
+    release()
+    await clock.settle()
+    expect(world.files.has(PICKER_CACHE)).toBe(true)
+  })
+
+  test('error: nothing is attempted while the gateway reports a problem behind it, and the next wiring tries', async ($, on) => {
+    const clock = mock.clock(on)
+    const world = worldOf(on)
+    world.files.delete(PICKER_CACHE)
+    world.isOk = false
+    await startSession($)
+
+    expect(await gateway($, 'on')).toMatch(/gateway reports a problem/)
+    await clock.settle()
+    expect(catalogRuns(world), 'a degraded gateway would keep the cache as it is').toEqual([])
+
+    world.isOk = true
+    expect(await gateway($, 'off')).toBe('requests now go to api.anthropic.com')
+    expect(await gateway($, 'on')).toMatch(/^requests now go through/)
+    await clock.settle()
+    expect(catalogRuns(world)).toEqual([['catalog', '--refresh']])
+    expect(world.files.has(PICKER_CACHE)).toBe(true)
+  })
+
+  test('error: a refresh that writes no cache is logged and retried at the next wiring only', async ($, on) => {
+    const clock = mock.clock(on)
+    const world = worldOf(on)
+    world.files.delete(PICKER_CACHE)
+    world.catalogWritesCache = false
+    await startSession($)
+
+    expect(await gateway($, 'on')).toMatch(/^requests now go through/)
+    await clock.settle()
+    expect(world.logs.at(-1)).toBe('gateway: catalog --refresh exited 1 without writing the /model picker cache; discovery cache: kept')
+    expect(world.toasts.some((text) => text.includes('picker cache')), 'no success toast').toBe(false)
+
+    await clock.advance(6000)
+    expect(catalogRuns(world), 'health checks while wired do not retry').toHaveLength(1)
+
+    world.catalogWritesCache = true
+    expect(await gateway($, 'off')).toBe('requests now go to api.anthropic.com')
+    expect(await gateway($, 'on')).toMatch(/^requests now go through/)
+    await clock.settle()
+    expect(catalogRuns(world)).toHaveLength(2)
+    expect(world.files.has(PICKER_CACHE)).toBe(true)
+  })
+})
+
 describe('/gateway rc', () => {
   test('pauses the gateway, rebuilds the command list, runs /remote-control, then wires again', async ($, on) => {
     const clock = mock.clock(on)
@@ -978,7 +1084,7 @@ describe('teammate following its lead', () => {
 
     expect(wiredEnvOf(world), 'wired before the first request, without waiting for a check').toEqual(WIRED)
     expect(await gateway($, 'status')).toMatch(/^on:/)
-    expect([...world.files.keys()], 'a teammate writes no lead file of its own').toEqual([`${LEADS}/${LEAD}.json`])
+    expect([...world.files.keys()].filter((path) => path.startsWith(`${LEADS}/`)), 'a teammate writes no lead file of its own').toEqual([`${LEADS}/${LEAD}.json`])
   })
 
   test('follows its lead onto the gateway and back, and never waits on the bridge pointer', async ($, on) => {
