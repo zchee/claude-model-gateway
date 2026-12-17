@@ -26,6 +26,13 @@ const SUCCESSES_TO_REWIRE = 2
 const ENSURE_INTERVAL_MS = 30_000
 
 /**
+ * `catalog --refresh` reads the proxy's listing and checks each provider's
+ * readiness before it writes the picker cache, so it gets more time than
+ * `ensure`.
+ */
+const CATALOG_TIMEOUT_MS = 120_000
+
+/**
  * The settings hook `/gateway setup` adds to a project, which marks it as one
  * whose sessions turn the gateway on as they start. The mod reads the
  * project's settings.local.json for it at session.start instead of watching
@@ -126,6 +133,12 @@ const state = {
    * not hold a turn back, so each model request waits on this at turn.step.
    */
   starting: undefined as Promise<void> | undefined,
+  /**
+   * The attempt to create the `/model` picker cache, kept once the cache
+   * exists; the gateway's own refreshes keep it current from then on. A
+   * failed attempt is cleared so that the next wiring tries again.
+   */
+  pickerCache: undefined as Promise<void> | undefined,
 }
 
 let ticker: { cancel: () => void } | undefined
@@ -167,9 +180,9 @@ async function currentEndpointOf($: EngineInterface): Promise<string> {
 }
 
 /** Distinguishes a rejected process call from a command that ran and exited non-zero. */
-async function runGateway($: EngineInterface, args: string[], timeoutMs: number): Promise<ProcessRunResult> {
+async function runGateway($: EngineInterface, args: string[], timeoutMs: number, env?: Record<string, string>): Promise<ProcessRunResult> {
   const binary = `${await $.env.get('HOME')}/.claude/claude-model-gateway/bin/claude-model-gateway`
-  return $.process.run([binary, ...args], { timeoutMs }).catch(async (error: unknown) => {
+  return $.process.run([binary, ...args], env === undefined ? { timeoutMs } : { timeoutMs, env }).catch(async (error: unknown) => {
     throw new GatewayRunError(`${binary} ${args.join(' ')} could not be run; requests stay on ${await currentEndpointOf($)}`, { cause: error })
   })
 }
@@ -377,6 +390,44 @@ async function ensureGateway($: EngineInterface): Promise<ProcessRunResult> {
   return runGateway($, ['ensure', '--quiet'], 60_000)
 }
 
+/**
+ * Creates the gateway's `/model` picker cache when it does not exist yet.
+ *
+ * Claude Code lists gateway models from that cache, and the gateway writes
+ * a missing one only for a caller whose effective base URL is the gateway:
+ * a process export or a settings file. This mod wires neither, so on a
+ * machine that never started a wired session the cache never appears and
+ * `/model` shows no gateway rows. Running `catalog --refresh` with the
+ * wired address exported to that one process is the caller the gateway
+ * accepts; no settings file is written.
+ *
+ * Runs in the background, so a slow refresh does not hold a `/gateway`
+ * command or a model request. Skipped while the gateway reports a problem
+ * behind it: the refresh would then keep the cache as it is rather than
+ * write the stand-in catalog the gateway serves.
+ */
+function createPickerCache($: EngineInterface, address: string, isGatewayOk: boolean): void {
+  if (state.pickerCache !== undefined || !isGatewayOk) return
+  const attempt = (async (): Promise<boolean> => {
+    const cache = `${await configDirOf($)}/cache/gateway-models.json`
+    if (await $.fs.exists(cache)) return true
+    const run = await runGateway($, ['catalog', '--refresh'], CATALOG_TIMEOUT_MS, { ANTHROPIC_BASE_URL: address })
+    if (await $.fs.exists(cache)) {
+      $.ui.toast('gateway: wrote the /model picker cache; open /model, and restart Claude Code if it lists no gateway models yet')
+      return true
+    }
+    const detail = run.stderr.split(/\r\n?|\n/).map((line) => line.trim()).filter(Boolean).at(-1)
+    $.ui.log(`gateway: catalog --refresh exited ${run.exitCode} without writing the /model picker cache${detail === undefined ? '' : `; ${detail}`}`, { to: 'debug' })
+    return false
+  })().catch((error: unknown) => {
+    $.ui.log(`gateway: could not create the /model picker cache: ${String(error)}`, { to: 'debug' })
+    return false
+  })
+  state.pickerCache = attempt.then((exists) => {
+    if (!exists) state.pickerCache = undefined
+  })
+}
+
 async function snapshotOf($: EngineInterface): Promise<Snapshot> {
   return {
     ANTHROPIC_BASE_URL: await $.env.get('ANTHROPIC_BASE_URL'),
@@ -453,6 +504,7 @@ async function wire($: EngineInterface, given?: GatewayEnv): Promise<string> {
   state.failures = 0
   state.recoveryStreak = undefined
   state.isDegraded = !health.ok
+  createPickerCache($, env.ANTHROPIC_BASE_URL, health.ok)
   const pins = [env.ANTHROPIC_DEFAULT_OPUS_MODEL, env.ANTHROPIC_DEFAULT_SONNET_MODEL, env.ANTHROPIC_DEFAULT_FABLE_MODEL].filter(Boolean)
   const note = health.ok ? '' : ' (the gateway reports a problem behind it; gateway models may fail)'
   return `requests now go through ${wiredAddress()}, pins ${pins.length > 0 ? pins.join(', ') : 'unchanged'}${note}`
