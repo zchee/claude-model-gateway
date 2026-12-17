@@ -111,6 +111,8 @@ jobs:
         run: ./hack/lint-venue
       - name: Check test obligations
         run: ./hack/parity-check structure
+      - name: Check test shards
+        run: make check-test-shards
   checks:
     permissions:
       contents: read
@@ -120,11 +122,17 @@ jobs:
         runner:
           - ubuntu-26.04
           - xcode-27
+        shard:
+          - serveshim-a
+          - serveshim-b
+          - gatewaytest
+          - rest
     runs-on: ${{ matrix.runner }}
     outputs:
       conformance_phase: ${{ steps.conformance_phase.outputs.phase }}
     env:
       TEST_EVIDENCE_RUN_ID: gha-${{ github.run_id }}-${{ github.run_attempt }}
+      TEST_SHARD: ${{ matrix.shard }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -200,14 +208,14 @@ jobs:
         if: ${{ !cancelled() && steps.attest.outcome == 'success' && (steps.tests.outcome == 'success' || steps.tests.outcome == 'failure') }}
         uses: actions/upload-artifact@v7
         with:
-          name: go-test-${{ matrix.runner }}-${{ github.run_attempt }}
+          name: go-test-${{ matrix.runner }}-${{ matrix.shard }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/go-test-plain.jsonl
             ${{ runner.temp }}/go-test-process.jsonl
           if-no-files-found: error
       - name: Resolve conformance phase
         id: conformance_phase
-        # Runs after Go evidence upload on both matrix legs so the job output
+        # Runs after Go evidence upload on every matrix leg so the job output
         # stays consistent regardless of which leg finishes last, and a bad
         # phase file cannot block attestation, Go tests, or Go evidence upload.
         # When .github/conformance-phase is present, validate it first as raw
@@ -299,7 +307,7 @@ jobs:
           printf 'phase=%s\n' "$phase" >> "$GITHUB_OUTPUT"
       - name: Set up pinned Node for conformance
         id: setup_node
-        if: ${{ !cancelled() && matrix.runner == 'ubuntu-26.04' && steps.attest.outcome == 'success' && steps.conformance_phase.outcome == 'success' && steps.conformance_phase.outputs.phase != '' }}
+        if: ${{ !cancelled() && matrix.runner == 'ubuntu-26.04' && matrix.shard == 'rest' && steps.attest.outcome == 'success' && steps.conformance_phase.outcome == 'success' && steps.conformance_phase.outputs.phase != '' }}
         uses: actions/setup-node@v7
         with:
           node-version: '24.11.1'
@@ -311,7 +319,7 @@ jobs:
         # Linux to identify port owners, and two conformance cases due at a
         # later gate fail without it (test/conformance/baseline/README.md lines
         # 35 and 39).
-        if: ${{ !cancelled() && matrix.runner == 'ubuntu-26.04' && steps.attest.outcome == 'success' && steps.conformance_phase.outcome == 'success' && steps.conformance_phase.outputs.phase != '' && steps.setup_node.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.runner == 'ubuntu-26.04' && matrix.shard == 'rest' && steps.attest.outcome == 'success' && steps.conformance_phase.outcome == 'success' && steps.conformance_phase.outputs.phase != '' && steps.setup_node.outcome == 'success' }}
         run: |
           if ! command -v lsof >/dev/null; then
             sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends lsof
@@ -321,8 +329,8 @@ jobs:
         # Run on the attested hosted Linux runner whenever a conformance phase is
         # selected, even if a Go suite failed, so diagnostics are visible; upload
         # requires all suites on this runner to pass, and final publication runs
-        # only after both matrix legs succeed in the same attempt.
-        if: ${{ !cancelled() && matrix.runner == 'ubuntu-26.04' && steps.attest.outcome == 'success' && steps.conformance_phase.outcome == 'success' && steps.conformance_phase.outputs.phase != '' && steps.setup_node.outcome == 'success' && steps.install_lsof.outcome == 'success' }}
+        # only after every matrix leg succeeds in the same attempt.
+        if: ${{ !cancelled() && matrix.runner == 'ubuntu-26.04' && matrix.shard == 'rest' && steps.attest.outcome == 'success' && steps.conformance_phase.outcome == 'success' && steps.conformance_phase.outputs.phase != '' && steps.setup_node.outcome == 'success' && steps.install_lsof.outcome == 'success' }}
         env:
           PHASE: ${{ steps.conformance_phase.outputs.phase }}
           MAX_TIMEOUT_SECONDS: '600'
@@ -345,7 +353,7 @@ jobs:
           ./hack/conformance-export verify "$export_dir"
           printf 'export_dir=%s\n' "$export_dir" >> "$GITHUB_OUTPUT"
       - name: Upload conformance export candidate
-        if: ${{ !cancelled() && matrix.runner == 'ubuntu-26.04' && steps.attest.outcome == 'success' && steps.tests.outcome == 'success' && steps.process_tests.outcome == 'success' && steps.test_evidence.outcome == 'success' && steps.conformance_phase.outcome == 'success' && steps.conformance_phase.outputs.phase != '' && steps.conformance.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.runner == 'ubuntu-26.04' && matrix.shard == 'rest' && steps.attest.outcome == 'success' && steps.tests.outcome == 'success' && steps.process_tests.outcome == 'success' && steps.test_evidence.outcome == 'success' && steps.conformance_phase.outcome == 'success' && steps.conformance_phase.outputs.phase != '' && steps.conformance.outcome == 'success' }}
         uses: actions/upload-artifact@v7
         with:
           name: conformance-export-candidate-${{ steps.conformance_phase.outputs.phase }}-${{ github.run_attempt }}
@@ -363,16 +371,12 @@ jobs:
       TEST_EVIDENCE_RUN_ID: gha-${{ github.run_id }}-${{ github.run_attempt }}
       CONFORMANCE_PHASE: ${{ needs.checks.outputs.conformance_phase }}
     steps:
-      - name: Download Linux test evidence
+      - name: Download test evidence
         uses: actions/download-artifact@v8
         with:
-          name: go-test-ubuntu-26.04-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/publish-check/ubuntu-26.04
-      - name: Download macOS test evidence
-        uses: actions/download-artifact@v8
-        with:
-          name: go-test-xcode-27-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/publish-check/xcode-27
+          # Without merge-multiple, each artifact lands in a folder of its own name.
+          pattern: go-test-*-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/publish-check/go-test
       - name: Download conformance export candidate
         uses: actions/download-artifact@v8
         with:
@@ -382,17 +386,19 @@ jobs:
         run: |
           base="$RUNNER_TEMP/publish-check"
           for runner in ubuntu-26.04 xcode-27; do
-            for suite in plain process; do
-              file="$base/$runner/go-test-$suite.jsonl"
-              if [[ -L $file || ! -f $file ]]; then
-                printf 'missing Go test evidence: %s\n' "$file" >&2
-                exit 1
-              fi
-              if ! head -n 1 "$file" | jq -es --arg commit "$GITHUB_SHA" --arg run_id "$TEST_EVIDENCE_RUN_ID" \
-                'length == 1 and .[0].commit == $commit and .[0].run_id == $run_id' >/dev/null; then
-                printf 'wrong Go test evidence metadata: %s\n' "$file" >&2
-                exit 1
-              fi
+            for shard in serveshim-a serveshim-b gatewaytest rest; do
+              for suite in plain process; do
+                file="$base/go-test/go-test-$runner-$shard-$GITHUB_RUN_ATTEMPT/go-test-$suite.jsonl"
+                if [[ -L $file || ! -f $file ]]; then
+                  printf 'missing Go test evidence: %s\n' "$file" >&2
+                  exit 1
+                fi
+                if ! head -n 1 "$file" | jq -es --arg commit "$GITHUB_SHA" --arg run_id "$TEST_EVIDENCE_RUN_ID" \
+                  'length == 1 and .[0].commit == $commit and .[0].run_id == $run_id' >/dev/null; then
+                  printf 'wrong Go test evidence metadata: %s\n' "$file" >&2
+                  exit 1
+                fi
+              done
             done
           done
 

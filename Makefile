@@ -36,6 +36,25 @@ override require_test_venue = if [ -L hack ] || [ -L hack/venue-check ]; then \
 		printf '%s\n' 'not a test venue: hack/venue-check failed' >&2; exit 1; \
 	fi
 
+# Test sharding. TEST_SHARD comes from the environment or the make command line; empty
+# runs every package unchanged. serveshim-a and serveshim-b split internal/cli/serveshim by
+# the same expression (-run against -skip), so they are complementary by construction and a
+# test added later lands in serveshim-b. The expression holds exact top-level test names
+# chosen so that both halves take about the same time on the recorded CI runs. check-test-shards
+# proves that the shards partition the packages and that the expression splits the tests.
+TEST_SHARD ?=
+override shard_names = serveshim-a serveshim-b gatewaytest rest
+override shard_module = github.com/zchee/claude-model-gateway
+override shard_heavy = $(shard_module)/internal/cli/serveshim $(shard_module)/internal/gatewaytest
+override shard_re = ^(TestCrashLoopBackoff|TestFinalWaitDeadline|TestFinalWaitRestartKill|TestGuardianRecordReconciled|TestProxyChildOwner|TestProxyStopIncomplete|TestRecoveryLeavesReplacementRunning|TestReportLineBounds|TestReportTimeoutAgainstStop|TestRestartDrainTimers|TestRestartDrainTransaction|TestRestartSlots|TestStopFinalWorkerWait)$$
+override shard_error = $(error TEST_SHARD='$(TEST_SHARD)' is not valid: it must be empty or exactly one of serveshim-a, serveshim-b, gatewaytest, rest)
+override shard_invalid = $(or $(filter-out $(shard_names),$(TEST_SHARD)),$(if $(word 2,$(TEST_SHARD)),more than one value))
+# $(1) holds the go list flags that select the suite, such as -tags process.
+override shard_packages = $(if $(strip $(TEST_SHARD)),$(if $(shard_invalid),$(shard_error),$(if $(filter serveshim-a serveshim-b,$(TEST_SHARD)),./internal/cli/serveshim,$(if $(filter gatewaytest,$(TEST_SHARD)),./internal/gatewaytest,$(filter-out $(shard_heavy),$(shell go list $(1) ./...))))),./...)
+override shard_flags = $(if $(filter serveshim-a,$(TEST_SHARD)),-run '$(shard_re)')$(if $(filter serveshim-b,$(TEST_SHARD)),-skip '$(shard_re)')
+override shard_select = $(strip $(shard_flags) $(call shard_packages,$(1)))
+override shard_listing = $(foreach TEST_SHARD,$(shard_names),'$(TEST_SHARD)=$(call shard_packages,$(1))')
+
 # Build the native test fixture once per process tier, after the venue guard, and link its identity.
 override run_native_process_tests = $(require_test_venue) && (set -eu; \
 	d=$$(mktemp -d "$${RUNNER_TEMP:-$${TMPDIR:-/tmp}}/mgwf.XXXXXXXX"); \
@@ -66,7 +85,7 @@ override run_native_process_tests = $(require_test_venue) && (set -eu; \
 	MODEL_GATEWAY_TEST_NATIVE_IMAGE="$$d/observer" \
 	MODEL_GATEWAY_TEST_NATIVE_INSTALLER_IMAGES="$$inst_imgs" \
 	go test $(1) -count=1 -tags process \
-		-ldflags="-X github.com/zchee/claude-model-gateway/internal/gatewaytest.nativeFixtureIdentity=$$tag:$${sum%% *}:$$id -X github.com/zchee/claude-model-gateway/internal/gatewaytest.nativeInstallerIdentities=$$inst_ids" ./...)
+		-ldflags="-X github.com/zchee/claude-model-gateway/internal/gatewaytest.nativeFixtureIdentity=$$tag:$${sum%% *}:$$id -X github.com/zchee/claude-model-gateway/internal/gatewaytest.nativeInstallerIdentities=$$inst_ids" $(call shard_select,-tags process))
 
 override run_script = if [ -f "hack/$@" ] && [ -x "hack/$@" ]; then \
 		"./hack/$@"; \
@@ -77,7 +96,7 @@ override run_script = if [ -f "hack/$@" ] && [ -x "hack/$@" ]; then \
 TRIPWIRE_NAME ?= phase-0-baseline
 unexport TRIPWIRE_NAME
 
-.PHONY: build vet build-windows fmt fmt-check env-doc lint check-test-venue test test-process test-json test-process-json conformance baseline-node assertion-sites bench bench-ac9 tripwire tools
+.PHONY: build vet build-windows fmt fmt-check env-doc lint check-test-venue test test-process test-json test-process-json check-test-shards conformance baseline-node assertion-sites bench bench-ac9 tripwire tools
 
 build:
 	go build ./...
@@ -140,14 +159,61 @@ lint:
 check-test-venue:
 	@$(require_test_venue)
 
+# No venue guard: it lists packages and top-level test functions from the sources and runs no tests.
+check-test-shards:
+	@set -euf; fail=0; \
+	check_suite() { \
+		suite=$$1; tags=$$2; shift 2; \
+		all=$$(go list $$tags ./... | sort); \
+		sa=; sb=; gt=; rs=; \
+		for arg in "$$@"; do \
+			name=$${arg%%=*}; list=$${arg#*=}; pkgs=; \
+			if [ -n "$$list" ]; then pkgs=$$(go list $$tags $$list | sort); fi; \
+			printf '%s %s: %s package(s)\n' "$$suite" "$$name" "$$(printf '%s\n' "$$pkgs" | grep -c . || true)"; \
+			case $$name in serveshim-a) sa=$$pkgs;; serveshim-b) sb=$$pkgs;; gatewaytest) gt=$$pkgs;; rest) rs=$$pkgs;; esac; \
+		done; \
+		bad=0; \
+		if [ "$$sa" != "$$sb" ]; then \
+			printf '%s\n' "check-test-shards: $$suite: serveshim-a and serveshim-b select different packages" >&2; bad=1; \
+		fi; \
+		covered=$$(printf '%s\n%s\n%s\n' "$$sa" "$$gt" "$$rs" | grep . | sort || true); \
+		dups=$$(printf '%s\n' "$$covered" | uniq -d); \
+		odd=$$(printf '%s\n%s\n' "$$(printf '%s\n' "$$covered" | uniq)" "$$all" | grep . | sort | uniq -u || true); \
+		if [ -n "$$dups" ]; then \
+			printf '%s\n' "check-test-shards: $$suite: packages in more than one shard:" "$$dups" >&2; bad=1; \
+		fi; \
+		if [ -n "$$odd" ]; then \
+			printf '%s\n' "check-test-shards: $$suite: packages in no shard, or in a shard but outside the suite:" "$$odd" >&2; bad=1; \
+		fi; \
+		tests=$$(go list $$tags -f '{{range .TestGoFiles}}{{$$.Dir}}/{{.}}{{"\n"}}{{end}}{{range .XTestGoFiles}}{{$$.Dir}}/{{.}}{{"\n"}}{{end}}' ./internal/cli/serveshim \
+			| while IFS= read -r f; do grep -h -o -E '^func Test([A-Z0-9_][[:alnum:]_]*)?\([[:alnum:]_]+ \*testing\.T\)' "$$f" || true; done \
+			| sed -e 's/^func //' -e 's/(.*//' | sort); \
+		total=$$(printf '%s\n' "$$tests" | grep -c . || true); \
+		hit=$$(printf '%s\n' "$$tests" | grep -c -E '$(shard_re)' || true); \
+		printf '%s serveshim tests: %s in serveshim-a, %s in serveshim-b\n' "$$suite" "$$hit" "$$((total-hit))"; \
+		if [ "$$hit" -lt 1 ] || [ "$$hit" -ge "$$total" ]; then \
+			printf '%s\n' "check-test-shards: $$suite: the serveshim test expression must match some but not all of the $$total top-level tests, and it matches $$hit" >&2; bad=1; \
+		fi; \
+		if [ "$$suite" = process ]; then \
+			for n in $$(printf '%s' '$(shard_re)' | sed -e 's/^\^(//' -e 's/)\$$//' | tr '|' ' '); do \
+				printf '%s\n' "$$tests" | grep -qx -- "$$n" || { printf '%s\n' "check-test-shards: the serveshim test expression names $$n, which is not a top-level test" >&2; bad=1; }; \
+			done; \
+		fi; \
+		[ "$$bad" -eq 0 ] || fail=1; \
+	}; \
+	check_suite plain '' $(call shard_listing,); \
+	check_suite process '-tags process' $(call shard_listing,-tags process); \
+	[ "$$fail" -eq 0 ] || { printf '%s\n' 'check-test-shards: the shards do not partition the suites' >&2; exit 1; }; \
+	printf '%s\n' 'shards cover every package exactly once'
+
 test:
-	@$(require_test_venue) && go test -count=1 ./...
+	@$(require_test_venue) && go test -count=1 $(call shard_select,)
 
 test-process:
 	@$(call run_native_process_tests,-timeout=18m)
 
 test-json:
-	@$(require_test_venue) && go test -json -count=1 ./...
+	@$(require_test_venue) && go test -json -count=1 $(call shard_select,)
 
 test-process-json:
 	@$(call run_native_process_tests,-json -timeout=18m)
