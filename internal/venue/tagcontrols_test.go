@@ -117,8 +117,12 @@ func tagCtlTWorkflowFacts(src tagCtlTFS) (any, error) {
 			return nil, err
 		}
 	}
+	l, err := tagCtlTLoadJob(src, tagCtlTLintJob)
+	if err != nil {
+		return nil, err
+	}
 	for _, tags := range []string{"no tags", "tags=process", "tags=process,rehearsal"} {
-		if f.Lint[tags], err = c.lintLegs(tags); err != nil {
+		if f.Lint[tags], err = l.lintLegs(tags); err != nil {
 			return nil, err
 		}
 	}
@@ -207,16 +211,6 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
-      - name: Lint
-        uses: golangci/golangci-lint-action@v9
-      - name: Lint with the process tag
-        uses: golangci/golangci-lint-action@v9
-        with:
-          args: --build-tags process
-      - name: Lint the rehearsal build
-        uses: golangci/golangci-lint-action@v9
-        with:
-          args: --build-tags process,rehearsal
       - name: Attest hosted runner
         id: attest
         run: ./hack/venue-attest-ci
@@ -241,6 +235,24 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/upload-artifact@v7
+  lint:
+    strategy:
+      matrix:
+        runner:
+          - xcode-27
+          - ubuntu-26.04
+    runs-on: "${{ matrix.runner }}"
+    steps:
+      - name: Lint
+        uses: golangci/golangci-lint-action@v9
+      - name: Lint with the process tag
+        uses: golangci/golangci-lint-action@v9
+        with:
+          args: --build-tags process
+      - name: Lint the rehearsal build
+        uses: golangci/golangci-lint-action@v9
+        with:
+          args: --build-tags process,rehearsal
 `
 
 // tagCtlTWorkflowReformatted holds the same workflow in other valid forms:
@@ -265,15 +277,6 @@ jobs:
                 - ubuntu-26.04
         steps:
         -   uses: "actions/checkout@v7"
-        -   name: 'Lint # untagged'
-            uses: golangci/golangci-lint-action@v9
-        -   uses: golangci/golangci-lint-action@v9
-            name: Lint, process build
-            with:
-                args: "--build-tags=process"   # the process build
-        -   with:
-                args: '--build-tags process --build-tags rehearsal'
-            uses: golangci/golangci-lint-action@v9
         -   id: "attest"
             run: ./hack/venue-attest-ci   # attests
         -   id: process_provision
@@ -300,6 +303,23 @@ jobs:
         runs-on: ubuntu-26.04
         steps:
         - uses: actions/upload-artifact@v7
+    lint:   # the static checks
+        runs-on: ${{ matrix.runner }}
+        strategy:
+            matrix:
+                runner:
+                - ubuntu-26.04
+                - 'xcode-27'
+        steps:
+        -   name: 'Lint # untagged'
+            uses: golangci/golangci-lint-action@v9
+        -   uses: golangci/golangci-lint-action@v9
+            name: Lint, process build
+            with:
+                args: "--build-tags=process"   # the process build
+        -   with:
+                args: '--build-tags process --build-tags rehearsal'
+            uses: golangci/golangci-lint-action@v9
 `
 
 // tagCtlTProvisionIf is the condition line of tagCtlTProvisionBlock.
@@ -409,7 +429,13 @@ func TestTagControls(t *testing.T) {
 	}
 	runners := checks(func(c *tagCtlTChecks) (any, error) { return c.runners() })
 	lint := func(tags string) func(tagCtlTFS) (any, error) {
-		return checks(func(c *tagCtlTChecks) (any, error) { return c.lintLegs(tags) })
+		return func(src tagCtlTFS) (any, error) {
+			l, err := tagCtlTLoadJob(src, tagCtlTLintJob)
+			if err != nil {
+				return nil, err
+			}
+			return l.lintLegs(tags)
+		}
 	}
 	order := func(id, other string) func(tagCtlTFS) (any, error) {
 		return checks(func(c *tagCtlTChecks) (any, error) { return c.relation(id, other) })
@@ -884,13 +910,13 @@ func TestTagControls(t *testing.T) {
 			// Catches an evaluator that guesses the value of a function.
 			observe:    on(tagCtlTWorkflowRef().with(wf, "        id: process_provision\n"+tagCtlTProvisionIf, "        id: process_provision\n        if: hashFiles('go.sum') != ''\n"), gate("everything succeeds")),
 			wantErr:    tagCtlTUnsupported,
-			wantErrHas: []string{"function hashfiles with arguments", ".github/workflows/test.yaml line 32, step process_provision"},
+			wantErrHas: []string{"function hashfiles with arguments", ".github/workflows/test.yaml line 22, step process_provision"},
 		},
 		"success: reader: a result that depends on an event is outside the subset": {
 			// Catches an evaluator that takes an unknown value as true or false.
 			observe:    on(tagCtlTWorkflowRef().with(wf, "        id: process_provision\n"+tagCtlTProvisionIf, "        id: process_provision\n        if: github.event_name == 'push'\n"), gate("everything succeeds")),
 			wantErr:    tagCtlTUnsupported,
-			wantErrHas: []string{"the result depends on github.event_name", ".github/workflows/test.yaml line 32, step process_provision"},
+			wantErrHas: []string{"the result depends on github.event_name", ".github/workflows/test.yaml line 22, step process_provision"},
 		},
 
 		// The Make and shell readers on fixtures.
@@ -1027,7 +1053,7 @@ func TestTagControls(t *testing.T) {
 		},
 		"success: reader: a job that never runs covers no lint": {
 			// Catches lint coverage counted on a job whose condition is false.
-			observe: on(tagCtlTWorkflowRef().with(wf, "    runs-on: ${{ matrix.runner }}\n", "    if: false\n    runs-on: ${{ matrix.runner }}\n"), lint("tags=process,rehearsal")),
+			observe: on(tagCtlTWorkflowRef().with(wf, "    runs-on: \"${{ matrix.runner }}\"\n", "    if: false\n    runs-on: \"${{ matrix.runner }}\"\n"), lint("tags=process,rehearsal")),
 			want:    []string{},
 		},
 		"success: reader: a flow mapping that holds a flow sequence fails the sequence policy closed": {
@@ -1050,7 +1076,7 @@ func TestTagControls(t *testing.T) {
 			// Boolean where the expression compares that value.
 			observe:    on(tagCtlTWorkflowRef().with(wf, "        id: process_provision\n"+tagCtlTProvisionIf, "        id: process_provision\n        if: ${{ (steps.attest.outcome || 'skipped') == 'success' }}\n"), gate("everything succeeds")),
 			wantErr:    tagCtlTUnsupported,
-			wantErrHas: []string{"the value of && or || compared with ==", ".github/workflows/test.yaml line 32, step process_provision"},
+			wantErrHas: []string{"the value of && or || compared with ==", ".github/workflows/test.yaml line 22, step process_provision"},
 		},
 		"success: reader: workflow-level permissions beyond empty fail with line and column": {
 			// Catches workflow permissions granting tokens at the workflow root.
@@ -1058,7 +1084,8 @@ func TestTagControls(t *testing.T) {
 			want: []string{
 				"workflow permissions at line 7, column 13 grants contents=write",
 				"job checks at line 9, column 3 is missing permissions",
-				"job publish at line 46, column 3 is missing permissions",
+				"job publish at line 36, column 3 is missing permissions",
+				"job lint at line 42, column 3 is missing permissions",
 			},
 		},
 		"success: reader: job-level write permissions fail with line and column": {
@@ -1111,22 +1138,22 @@ jobs:
 		"success: reader: anchor is rejected with line and column": {
 			// Catches YAML anchors even when no alias dereferences them.
 			observe: on(tagCtlTWorkflowRef().with(wf, "    runs-on: ubuntu-26.04\n", "    runs-on: &pub ubuntu-26.04\n"), runners),
-			wantErr: tagCtlTUnsupported + " YAML form at line 48, column 14: anchor &pub",
+			wantErr: tagCtlTUnsupported + " YAML form at line 38, column 14: anchor &pub",
 		},
 		"success: reader: explicit YAML tag is rejected with line and column": {
 			// Catches explicit custom or local tags instead of interpreting them silently.
 			observe: on(tagCtlTWorkflowRef().with(wf, "    runs-on: ubuntu-26.04\n", "    runs-on: !custom ubuntu-26.04\n"), runners),
-			wantErr: tagCtlTUnsupported + " YAML form at line 48, column 14: explicit tag \"!custom\"",
+			wantErr: tagCtlTUnsupported + " YAML form at line 38, column 14: explicit tag \"!custom\"",
 		},
 		"success: reader: merge key is rejected with line and column": {
 			// Catches YAML merge keys instead of silently keeping "<<" as an ordinary key.
 			observe: on(tagCtlTWorkflowRef().with(wf, "        env:\n", "        env:\n          <<: {}\n"), runners),
-			wantErr: tagCtlTUnsupported + " YAML form at line 42, column 11: merge key <<",
+			wantErr: tagCtlTUnsupported + " YAML form at line 32, column 11: merge key <<",
 		},
 		"success: reader: multi-document stream is rejected with line and column": {
 			// Catches trailing YAML documents appended after the workflow.
 			observe: on(tagCtlTFixture{wf: tagCtlTWorkflowFixture + "\n---\nname: second\n"}, runners),
-			wantErr: tagCtlTUnsupported + " YAML form at line 53, column 1: multiple YAML documents",
+			wantErr: tagCtlTUnsupported + " YAML form at line 61, column 1: multiple YAML documents",
 		},
 		"success: reader: empty YAML document fails": {
 			// Catches an empty or comment-only workflow file.
@@ -2095,7 +2122,12 @@ func tagCtlTSteps(job *tagCtlTNode) ([]tagCtlTStep, error) {
 	return steps, nil
 }
 
-// tagCtlTChecks is the checks job: its legs and its steps.
+// tagCtlTLintJob is the job that runs the static checks, golangci-lint among
+// them, beside the checks job that runs the suites.
+const tagCtlTLintJob = "lint"
+
+// tagCtlTChecks is one job of the workflow, the checks job unless named
+// otherwise: its legs and its steps.
 type tagCtlTChecks struct {
 	src   tagCtlTFS
 	job   *tagCtlTNode
@@ -2104,11 +2136,16 @@ type tagCtlTChecks struct {
 }
 
 func tagCtlTLoadChecks(src tagCtlTFS) (*tagCtlTChecks, error) {
+	return tagCtlTLoadJob(src, "checks")
+}
+
+// tagCtlTLoadJob reads the job named name: its legs and its steps.
+func tagCtlTLoadJob(src tagCtlTFS, name string) (*tagCtlTChecks, error) {
 	w, err := tagCtlTLoadWorkflow(src)
 	if err != nil {
 		return nil, err
 	}
-	job, err := w.job("checks")
+	job, err := w.job(name)
 	if err != nil {
 		return nil, err
 	}
