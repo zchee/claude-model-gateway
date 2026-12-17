@@ -140,6 +140,10 @@ func Run(ctx context.Context, options Options) error {
 	defer cancelRun()
 	stopRunOnStop := context.AfterFunc(stop.nowCtx, cancelRun)
 	defer stopRunOnStop()
+	// runCtx ends for two reasons: the caller's cancellation, which Run reports, and an immediate stop by the parent's
+	// or the fixture channel's end of file, which is a clean stop. callerCtx keeps the caller's own context to tell them
+	// apart.
+	callerCtx := ctx
 	ctx = runCtx
 
 	resolver := paths.New(lookup, options.Home, options.Cwd)
@@ -154,9 +158,11 @@ func Run(ctx context.Context, options Options) error {
 		// The token path is derived from this spelling; a spelling the kernel resolves differently is refused.
 		return fmt.Errorf("model-gateway: the gateway state directory %q must be a clean absolute path", state)
 	}
-	// A worker whose start is already cancelled creates no control token.
-	if err := ctx.Err(); err != nil {
-		return err
+	// A worker whose start is already cancelled or stopped creates no control token. Only the caller's cancellation is
+	// an error: a parent that ended this early gets the same clean return as at the admission boundary below, whichever
+	// of the liveness watcher and this check runs first.
+	if ctx.Err() != nil {
+		return callerCtx.Err()
 	}
 	token, err := controlauth.EnsureToken(filepath.Join(state, "control-token"), rand.Reader)
 	if err != nil {
