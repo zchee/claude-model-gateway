@@ -59,7 +59,9 @@ jobs:
       - name: Type-check, validate, and test the mod
         run: make mod-check
 
-  checks:
+  lint:
+    # Static checks run beside the test suites, so that their time does not
+    # add to the checks job's.
     permissions:
       contents: read
     strategy:
@@ -69,10 +71,6 @@ jobs:
           - ubuntu-26.04
           - xcode-27
     runs-on: ${{ matrix.runner }}
-    outputs:
-      conformance_phase: ${{ steps.conformance_phase.outputs.phase }}
-    env:
-      TEST_EVIDENCE_RUN_ID: gha-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -113,6 +111,27 @@ jobs:
         run: ./hack/lint-venue
       - name: Check test obligations
         run: ./hack/parity-check structure
+  checks:
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        runner:
+          - ubuntu-26.04
+          - xcode-27
+    runs-on: ${{ matrix.runner }}
+    outputs:
+      conformance_phase: ${{ steps.conformance_phase.outputs.phase }}
+    env:
+      TEST_EVIDENCE_RUN_ID: gha-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
       - name: Attest hosted runner
         id: attest
         run: ./hack/venue-attest-ci
@@ -336,8 +355,9 @@ jobs:
   publish-conformance-export:
     permissions: {}
     needs:
+      - lint
       - checks
-    if: ${{ !cancelled() && needs.checks.result == 'success' && needs.checks.outputs.conformance_phase != '' }}
+    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.checks.result == 'success' && needs.checks.outputs.conformance_phase != '' }}
     runs-on: ubuntu-26.04
     env:
       TEST_EVIDENCE_RUN_ID: gha-${{ github.run_id }}-${{ github.run_attempt }}
