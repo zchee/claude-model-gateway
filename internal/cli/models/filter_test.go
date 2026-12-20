@@ -138,7 +138,7 @@ func TestModelsProviderFilter(t *testing.T) {
     {"id":"claude-vertex/anthropic/fable-5-2[1m]","display_name":"vertex/anthropic/claude-fable-5-2 (Vertex AI)"},
     {"id":"claude-vertex/xai/grok-4.7[1m]","display_name":"vertex/xai/grok-4.7 (Vertex AI)"},
     {"id":"claude-gemini/gemini-4-carbon[1m]","display_name":"gemini/gemini-4-carbon (Gemini API)"},
-    {"id":"claude-antigravity/gemini-4-carbon[1m]","display_name":"antigravity/gemini-4-carbon (Google AI Ultra plan)"},
+    {"id":"claude-antigravity/gemini-4-carbon[1m]","display_name":"antigravity/gemini-4-carbon (Antigravity)"},
     {"id":"claude-ollama/gemma4:31b","display_name":"ollama/gemma4:31b (Ollama Cloud)"},
     {"id":"claude-orcarouter/auto","display_name":"orcarouter/auto (OrcaRouter)"},
     {"id":"claude-vllm/Qwen/Qwen3-32B","display_name":"vllm/Qwen/Qwen3-32B (vLLM)"},
@@ -193,7 +193,7 @@ func TestModelsProviderFilter(t *testing.T) {
 			args:    []string{"gemini"},
 			wantIDs: []string{"claude-gemini/gemini-4-carbon[1m]"},
 		},
-		"success: antigravity matches google ai ultra plan": {
+		"success: a removed provider's row from an older proxy matches by its namespace": {
 			args:    []string{"antigravity"},
 			wantIDs: []string{"claude-antigravity/gemini-4-carbon[1m]"},
 		},

@@ -90,8 +90,9 @@ func baseID(id string) string {
 	}
 	if base, ok := strings.CutSuffix(id, "-fast"); ok {
 		switch base {
-		case "gemini-4-argon", "gemini-4-carbon", "gemini-4-hydrogen", "gemini-4-neon", "gemini-3.8-flash-cyber",
-			"vertex/gemini-4-argon", "vertex/gemini-4-carbon", "vertex/gemini-4-hydrogen", "vertex/gemini-4-neon", "vertex/gemini-3.8-flash-cyber":
+		case "gemini-helium", "gemini-4-argon", "gemini-4-carbon", "gemini-4-hydrogen", "gemini-4-neon", "gemini-3.8-flash-cyber",
+			"vertex/gemini-helium", "vertex/gemini-4-argon", "vertex/gemini-4-carbon", "vertex/gemini-4-hydrogen", "vertex/gemini-4-neon",
+			"vertex/gemini-3.8-flash-cyber":
 			return base
 		}
 	}

@@ -32,6 +32,7 @@ func TestGeminiFastTier(t *testing.T) {
 		"success: Carbon's -fast names take its window and the same measurement as the base name":   {"gemini-4-carbon"},
 		"success: Hydrogen's -fast names take its window and the same measurement as the base name": {"gemini-4-hydrogen"},
 		"success: Neon's -fast names take its window and the same measurement as the base name":     {"gemini-4-neon"},
+		"success: Helium's -fast names take its window and the same measurement as the base name":   {"gemini-helium"},
 	}
 	var listed []proxymodels.Route
 	for _, tt := range tests {
@@ -225,22 +226,22 @@ func TestNonGemini4FastAndUltrafastDefaults(t *testing.T) {
 
 func TestProviderWindows(t *testing.T) {
 	tests := map[string]struct{ check func(*testing.T) }{
-		"success: plan has exactly five measured rows": {func(t *testing.T) {
-			assertRegisteredWindows(t, "antigravity")
+		"success: the removed Google AI Ultra plan has no measured row": {func(t *testing.T) {
+			equal(t, 0, len(rowsForBackend(policy.Rows(), "antigravity")))
 			var groups []string
 			for _, row := range policy.Rows() {
 				switch row.Backend {
-				case "vertex", "antigravity", "gemini", "anthropic":
+				case "vertex", "gemini", "anthropic":
 					groups = append(groups, row.Backend)
 				}
 			}
-			equal(t, []string{"vertex", "antigravity", "gemini", "anthropic"}, slices.Compact(groups))
+			equal(t, []string{"vertex", "gemini", "anthropic"}, slices.Compact(groups))
 		}},
-		"success: api has exactly three measured rows": {func(t *testing.T) {
+		"success: api has exactly four measured rows": {func(t *testing.T) {
 			assertRegisteredWindows(t, "gemini")
 		}},
 		"success: listed unknowns remain unmeasured": {func(t *testing.T) {
-			for _, id := range []string{"antigravity/gemini-pro-orchestrator", "antigravity/gemini-9-xenon", "gemini/gemini-4-argon", "gemini/gemini-9-xenon"} {
+			for _, id := range []string{"antigravity/gemini-4-neon", "antigravity/gemini-9-xenon", "gemini/gemini-4-argon", "gemini/gemini-9-xenon"} {
 				provider, _, _ := strings.Cut(id, "/")
 				r := listedResolver(proxymodels.Route{ID: id, Provider: provider})
 				got := modelFor(t, r, "claude-"+id)
@@ -265,7 +266,7 @@ func TestProviderWindows(t *testing.T) {
 			for _, want := range []struct {
 				id, provider string
 				window       int64
-			}{{"gemini-4-neon", "vertex", 1048576}, {"vertex/gemini-4-neon", "vertex", 1048576}, {"gemini/gemini-4-neon", "gemini", 1048576}, {"antigravity/gemini-4-neon", "antigravity", 512000}} {
+			}{{"gemini-4-neon", "vertex", 1048576}, {"vertex/gemini-4-neon", "vertex", 1048576}, {"gemini/gemini-4-neon", "gemini", 1048576}} {
 				for variant, r := range map[string]policy.Resolver{"empty": {}, "listed": listed} {
 					got := modelFor(t, r, "claude-"+want.id+"[1m]")
 					if got.Backend != want.provider || got.Transport != "proxy" || got.BackendID != want.id || got.BackendWindow != want.window {
@@ -275,7 +276,7 @@ func TestProviderWindows(t *testing.T) {
 			}
 		}},
 		"success: retired api names have no policy row": {func(t *testing.T) {
-			r := listedResolver(proxymodels.Route{ID: "gemini/gemini-4-carbon", Provider: "gemini"}, proxymodels.Route{ID: "antigravity/gemini-4-carbon", Provider: "antigravity"})
+			r := listedResolver(proxymodels.Route{ID: "gemini/gemini-4-carbon", Provider: "gemini"})
 			for _, model := range []string{"gemini-4-carbon", "gemini-4-hydrogen", "gemini-4-neon", "gemini-pro-orchestrator-carbon", "gemini-pro-orchestrator-neon"} {
 				id := "google-ai/" + model
 				if got := r.ResolveBackend(id); got != nil {
@@ -369,8 +370,8 @@ func TestVertexFlashCyber(t *testing.T) {
 					bare = append(bare, row.BackendID)
 				}
 			}
-			if len(got) != 55 || len(bare) != 12 {
-				t.Errorf("Vertex registrations: %d total and %d bare %q; want 55 and 12", len(got), len(bare), bare)
+			if len(got) != 57 || len(bare) != 13 {
+				t.Errorf("Vertex registrations: %d total and %d bare %q; want 57 and 13", len(got), len(bare), bare)
 			}
 			r := policy.Resolver{}
 			for _, id := range []string{cyber, "vertex/" + cyber} {

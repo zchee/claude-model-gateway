@@ -120,7 +120,7 @@ func ProviderAuthState(ctx context.Context, provider string, opts ProviderAuthOp
 				return "auth-missing"
 			}
 			return "config-invalid"
-		case "vertex", "antigravity", "orcarouter":
+		case "vertex", "orcarouter":
 			return "config-invalid"
 		}
 	}
@@ -339,8 +339,6 @@ func credentialCheck(provider string) string {
 		return "LM Studio server reachability"
 	case "vertex":
 		return "Google credentials and Vertex settings"
-	case "antigravity":
-		return "a stored sign-in for the OAuth client in use"
 	case "gemini", "ollama":
 		return "API key presence and " + proxymodels.ProviderLabel(provider) + " settings"
 	case "orcarouter":
@@ -444,8 +442,6 @@ func (o ProviderMessageOptions) proxyReason(state, provider, label string) strin
 		switch provider {
 		case "vertex":
 			return "claude-code-proxy reports a missing or invalid " + label + " setting, most often an unset Google Cloud project: set vertex.project in " + o.configFile() + ", or CCP_VERTEX_PROJECT or GOOGLE_CLOUD_PROJECT where the gateway starts. Run `\"" + o.ProxyBinary + "\" vertex auth status` to see which setting."
-		case "antigravity":
-			return "claude-code-proxy reports a stored " + label + " sign-in it cannot use (issued to another OAuth client than the one in use, or from an older proxy version) or an invalid " + label + " setting. Run `\"" + o.ProxyBinary + "\" antigravity auth status` to see which: sign in again with `\"" + o.ProxyBinary + "\" antigravity auth login`, or correct CCP_ANTIGRAVITY_CLIENT_ID, CCP_ANTIGRAVITY_CLIENT_SECRET, CCP_ANTIGRAVITY_BASE_URL or CCP_ANTIGRAVITY_USER_AGENT where the gateway starts, or the antigravity section of " + o.configFile() + "."
 		case "gemini":
 			return "claude-code-proxy reports an invalid " + label + " setting. Run `\"" + o.ProxyBinary + "\" gemini auth status` to see which one, then correct the CCP_GEMINI_* variable where the gateway starts, or the gemini section of " + o.configFile() + "."
 		case "ollama":

@@ -19,9 +19,6 @@ func TestProxyPickerIdentities(t *testing.T) {
 	for _, model := range []string{"gemini-4-carbon", "gemini-4-hydrogen", "gemini-4-neon"} {
 		listing = append(listing, [2]string{"gemini/" + model, "gemini"})
 	}
-	for _, model := range []string{"gemini-4-carbon", "gemini-4-hydrogen", "gemini-4-neon", "gemini-pro-orchestrator-carbon", "gemini-pro-orchestrator-neon"} {
-		listing = append(listing, [2]string{"antigravity/" + model, "antigravity"})
-	}
 	listing = append(listing, ollama...)
 	tests := map[string]struct{ check func(*testing.T) }{
 		"success: billed providers are distinct in discovery": {func(t *testing.T) {
@@ -31,11 +28,6 @@ func TestProxyPickerIdentities(t *testing.T) {
 				geminiPicker("claude-gemini/gemini-4-carbon[1m]", "gemini/gemini-4-carbon (Gemini API)", 1000000),
 				geminiPicker("claude-gemini/gemini-4-hydrogen[1m]", "gemini/gemini-4-hydrogen (Gemini API)", 1000000),
 				geminiPicker("claude-gemini/gemini-4-neon[1m]", "gemini/gemini-4-neon (Gemini API)", 1000000),
-				geminiPicker("claude-antigravity/gemini-4-carbon[1m]", "antigravity/gemini-4-carbon (Google AI Ultra plan)", 1000000),
-				geminiPicker("claude-antigravity/gemini-4-hydrogen[1m]", "antigravity/gemini-4-hydrogen (Google AI Ultra plan)", 1000000),
-				geminiPicker("claude-antigravity/gemini-4-neon[1m]", "antigravity/gemini-4-neon (Google AI Ultra plan)", 512000),
-				geminiPicker("claude-antigravity/gemini-pro-orchestrator-carbon[1m]", "antigravity/gemini-pro-orchestrator-carbon (Google AI Ultra plan)", 1000000),
-				geminiPicker("claude-antigravity/gemini-pro-orchestrator-neon[1m]", "antigravity/gemini-pro-orchestrator-neon (Google AI Ultra plan)", 512000),
 				geminiPicker("claude-ollama/gemma4:31b", "ollama/gemma4:31b (Ollama Cloud)", 200000),
 				geminiPicker("claude-ollama/glm-5.3-flash", "ollama/glm-5.3-flash (Ollama Cloud)", 200000),
 			}
@@ -135,13 +127,13 @@ func TestProxyPickerIdentities(t *testing.T) {
 
 func TestBilledProviderSentry(t *testing.T) {
 	tests := map[string]struct{ check func(*testing.T) }{
-		"error: plan and api refuse at their own thresholds": {func(t *testing.T) {
+		"error: Vertex AI and the Gemini API refuse at their own thresholds": {func(t *testing.T) {
 			for _, tt := range []struct {
 				id, provider, label string
 				trigger             int64
 			}{
-				{"antigravity/gemini-4-carbon", "antigravity", "Google AI Ultra plan", 1008576},
-				{"antigravity/gemini-4-neon", "antigravity", "Google AI Ultra plan", 472000},
+				{"gemini-4-carbon", "vertex", "Vertex AI", 1008576},
+				{"vertex/xai/grok-4.7", "vertex", "Vertex AI", 484288},
 				{"gemini/gemini-4-neon", "gemini", "Gemini API", 1008576},
 			} {
 				h, p := newGeminiHarness(t, [][2]string{{tt.id, tt.provider}})
@@ -150,15 +142,15 @@ func TestBilledProviderSentry(t *testing.T) {
 				runGeminiTurns(t, h, p, []geminiTurn{geminiForwarded(session, picker, tt.id, tt.trigger+1), geminiRefused(session, picker, tt.label, tt.trigger+1, tt.trigger)})
 			}
 		}},
-		"error: plan overflow is not a generic provider refusal": {func(t *testing.T) {
+		"error: an overflow is not a generic provider refusal": {func(t *testing.T) {
 			for _, tt := range []struct {
 				id, provider string
 				answer       geminiAnswer
 				overflow     bool
 			}{
-				{"antigravity/gemini-4-carbon", "antigravity", geminiRefusal(), true},
+				{"gemini/gemini-4-carbon", "gemini", geminiRefusal(), true},
 				{"gemini-4-argon", "vertex", geminiRefusal(), true},
-				{"antigravity/gemini-4-carbon", "antigravity", geminiError(http.StatusBadRequest, "stop_sequences is not supported by the Google AI Ultra plan"), false},
+				{"gemini/gemini-4-carbon", "gemini", geminiError(http.StatusBadRequest, "stop_sequences is not supported by this model"), false},
 			} {
 				h, p := newGeminiHarness(t, [][2]string{{tt.id, tt.provider}})
 				p.queue(tt.answer)
