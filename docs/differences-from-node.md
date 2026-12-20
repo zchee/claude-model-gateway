@@ -73,8 +73,9 @@ Only the exact value `MODEL_GATEWAY_SHADOW=1` enables the Go-only shadow command
   does not rewrite the cache solely to change `baseUrl`. The refresh can write if its computed picker rows differ,
   including rows from the saved Anthropic catalog or previous server choices. If the cache `matches live list`,
   restart Claude Code and select the current row; the session reads the cache at startup. The gateway does not rewrite
-  pins or send an unlisted retired `google-ai/` choice to a replacement provider. Gemini API project billing,
-  the Google AI Ultra plan's `antigravity/` subscription quota, and Vertex AI credentials and project are distinct.
+  pins or send an unlisted retired `google-ai/` choice to a replacement provider. Gemini API project billing and
+  Vertex AI credentials and project are distinct. The Google AI Ultra plan's `antigravity/` rows are gone: the
+  proxy removed that provider, and a stale row from an older proxy is a generic unmeasured row.
 - The supervisor uses `/healthz` for proxy restart decisions; the worker and catalog still need `/v1/models` for
   readiness and model discovery. An upstream catalog delay can make listing readiness fail and preserve the last
   listing without causing a healthy proxy to restart.
