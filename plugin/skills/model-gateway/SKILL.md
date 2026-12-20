@@ -536,9 +536,10 @@ Clearing: this removes the Codex compaction maximum set above:
     1,048,576 window comes from Google's model page, not a live probe or the models.dev catalog.
   - **Gemini Helium** (`claude-gemini-helium[1m]`), the successor to Gemini 4 Hydrogen, is served only in the
     `global` location and the `us` multi-region. With a regional or `eu` default, set
-    `CCP_VERTEX_LOCATION_OVERRIDES=google/gemini-helium=global` in the proxy's starting environment. Its
-    1,048,576 window is one budget shared by input, thinking and output on Google's model page, not a live
-    probe. A request with thinking disabled asks Helium for `minimal` thinking.
+    `CCP_VERTEX_LOCATION_OVERRIDES=google/gemini-helium=global` in the proxy's starting environment. Google's
+    model page gives its 1,048,576 window as one limit for input and output together, so the output a
+    request reserves (`max_tokens`) reduces the input that fits; it is not a live probe. A request with
+    thinking disabled asks Helium for `minimal` thinking.
 - **Gemini API** (`gemini`) uses Google's Interactions API and bills paid usage to the API key's Google
   Cloud project. This is not Vertex AI. The proxy lists `gemini/gemini-4-carbon`, `gemini/gemini-4-hydrogen`,
   `gemini/gemini-4-neon` and `gemini/gemini-helium`, not `gemini/gemini-4-argon`. All four have a

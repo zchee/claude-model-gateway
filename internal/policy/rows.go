@@ -35,8 +35,8 @@ const (
 	vertexPartners = "claude-code-proxy dev 1040866 2026-12-16 docs/providers/vertex.md, quoting Google's input limit for the model family"
 	museEmber11    = "claude-code-proxy dev 7355580 2026-12-16 docs/providers/muse.md (context 1007997, max output 128000 for muse-ember-1.1); not a live probe"
 	geminiCatalog  = "models.dev google 2026-12-03"
-	geminiHelium   = "models.dev google 2026-12-21"
-	vertexHelium   = "Google Cloud model page for gemini-helium, read through a Google Search summary 2026-12-21 (one window shared by input, thinking and output)"
+	geminiHelium   = "Google's Gemini API model page for gemini-helium 2026-12-21 (context window 1048576, one limit for input and output) and models.dev google 2026-12-21"
+	vertexHelium   = "Google's Gemini API model page for gemini-helium 2026-12-21 (context window 1048576, one limit for input and output); the Vertex AI model page was not read, a Google Search summary of it gave the same window"
 )
 
 func measured(backend, transport, id string, window, advertised int64, evidence string) Model {

@@ -104,7 +104,7 @@ func expectedRows() []policy.Model {
 	source = "claude-code-proxy dev 1040866 2026-12-16 docs/providers/vertex.md, quoting Google's input limit for the model family"
 	vertex(922000, 922000, "vertex/openai/", "gpt-6.3-astra gpt-6.2-astra gpt-6.2-sol")
 	vertex(1048576, 1000000, "vertex/meta/", "muse-ember-1.1")
-	source = "Google Cloud model page for gemini-helium, read through a Google Search summary 2026-12-21 (one window shared by input, thinking and output)"
+	source = "Google's Gemini API model page for gemini-helium 2026-12-21 (context window 1048576, one limit for input and output); the Vertex AI model page was not read, a Google Search summary of it gave the same window"
 	gemini("gemini-helium")
 	proxy := func(backend string, window int64, ids string) {
 		for id := range strings.FieldsSeq(ids) {
@@ -113,7 +113,7 @@ func expectedRows() []policy.Model {
 	}
 	source = "models.dev google 2026-12-03"
 	proxy("gemini", 1048576, "gemini-4-carbon gemini-4-hydrogen gemini-4-neon")
-	source = "models.dev google 2026-12-21"
+	source = "Google's Gemini API model page for gemini-helium 2026-12-21 (context window 1048576, one limit for input and output) and models.dev google 2026-12-21"
 	proxy("gemini", 1048576, "gemini-helium")
 	return append(rows, policy.Model{Backend: "anthropic", BackendID: "anthropic", Measurement: "upstream-managed native Anthropic passthrough", PickerAlias: "claude-anthropic", Sentry: "none"})
 }
