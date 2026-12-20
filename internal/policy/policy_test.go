@@ -32,6 +32,7 @@ func TestGeminiFastTier(t *testing.T) {
 		"success: Carbon's -fast names take its window and the same measurement as the base name":   {"gemini-4-carbon"},
 		"success: Hydrogen's -fast names take its window and the same measurement as the base name": {"gemini-4-hydrogen"},
 		"success: Neon's -fast names take its window and the same measurement as the base name":     {"gemini-4-neon"},
+		"success: Helium's -fast names take its window and the same measurement as the base name":   {"gemini-helium"},
 	}
 	var listed []proxymodels.Route
 	for _, tt := range tests {
@@ -170,12 +171,16 @@ func TestNonGemini4FastAndUltrafastDefaults(t *testing.T) {
 	t.Run("suffixed gpt-6.2 and gpt-6.3 models resolve to Codex default", func(t *testing.T) {
 		r := policy.Resolver{}
 		tests := map[string]struct{ id, base string }{
-			"success: gpt-6.2-astra-ultrafast":       {"gpt-6.2-astra-ultrafast", "gpt-6.2-astra"},
-			"success: gpt-6.2-sol-ultrafast":         {"gpt-6.2-sol-ultrafast", "gpt-6.2-sol"},
-			"success: gpt-6.3-astra":                 {"gpt-6.3-astra", "gpt-6.3-astra"},
-			"success: gpt-6.3-astra-fast":            {"gpt-6.3-astra-fast", "gpt-6.3-astra"},
-			"success: gpt-6.3-astra-persistent":      {"gpt-6.3-astra-persistent", "gpt-6.3-astra"},
-			"success: gpt-6.3-astra-fast-persistent": {"gpt-6.3-astra-fast-persistent", "gpt-6.3-astra"},
+			"success: gpt-6.2-astra-ultrafast":                {"gpt-6.2-astra-ultrafast", "gpt-6.2-astra"},
+			"success: gpt-6.2-sol-ultrafast":                  {"gpt-6.2-sol-ultrafast", "gpt-6.2-sol"},
+			"success: gpt-6.3-astra":                          {"gpt-6.3-astra", "gpt-6.3-astra"},
+			"success: gpt-6.3-astra-fast":                     {"gpt-6.3-astra-fast", "gpt-6.3-astra"},
+			"success: gpt-6.3-astra-persistent":               {"gpt-6.3-astra-persistent", "gpt-6.3-astra"},
+			"success: gpt-6.3-astra-fast-persistent":          {"gpt-6.3-astra-fast-persistent", "gpt-6.3-astra"},
+			"success: gpt-6-sol-daybreak":                     {"gpt-6-sol-daybreak", "gpt-6-sol"},
+			"success: gpt-6-sol-fast-daybreak":                {"gpt-6-sol-fast-daybreak", "gpt-6-sol"},
+			"success: gpt-6.2-sol-ultrafast-daybreak":         {"gpt-6.2-sol-ultrafast-daybreak", "gpt-6.2-sol"},
+			"success: gpt-6.3-astra-fast-persistent-daybreak": {"gpt-6.3-astra-fast-persistent-daybreak", "gpt-6.3-astra"},
 		}
 		for name, tt := range tests {
 			t.Run(name, func(t *testing.T) {
@@ -200,12 +205,16 @@ func TestNonGemini4FastAndUltrafastDefaults(t *testing.T) {
 		}
 	})
 
-	t.Run("a persistent suffix is cut once, before the tier, and only from Codex names", func(t *testing.T) {
-		r := listedResolver(proxymodels.Route{ID: "kimi-k3-persistent", Provider: "kimi"})
+	t.Run("daybreak and persistent suffixes are cut once, outermost first, and only from Codex names", func(t *testing.T) {
+		r := listedResolver(proxymodels.Route{ID: "kimi-k3-persistent", Provider: "kimi"}, proxymodels.Route{ID: "kimi-k3-daybreak", Provider: "kimi"})
 		tests := map[string]struct{ id, key string }{
-			"success: a tier written after -persistent is no proxy name and keeps it": {"gpt-6.3-astra-persistent-fast", "gpt-6.3-astra-persistent"},
-			"success: a repeated -persistent loses only the last one":                 {"gpt-6.3-astra-persistent-persistent", "gpt-6.3-astra-persistent"},
-			"success: another provider's -persistent name is a model of its own":      {"kimi-k3-persistent", "kimi-k3-persistent"},
+			"success: -daybreak written before -persistent is no proxy name and keeps it": {"gpt-6.3-astra-daybreak-persistent", "gpt-6.3-astra-daybreak"},
+			"success: a tier written after -daybreak is no proxy name and keeps it":       {"gpt-6-sol-daybreak-fast", "gpt-6-sol-daybreak"},
+			"success: a repeated -daybreak loses only the last one":                       {"gpt-6-sol-daybreak-daybreak", "gpt-6-sol-daybreak"},
+			"success: another provider's -daybreak name is a model of its own":            {"kimi-k3-daybreak", "kimi-k3-daybreak"},
+			"success: a tier written after -persistent is no proxy name and keeps it":     {"gpt-6.3-astra-persistent-fast", "gpt-6.3-astra-persistent"},
+			"success: a repeated -persistent loses only the last one":                     {"gpt-6.3-astra-persistent-persistent", "gpt-6.3-astra-persistent"},
+			"success: another provider's -persistent name is a model of its own":          {"kimi-k3-persistent", "kimi-k3-persistent"},
 		}
 		for name, tt := range tests {
 			t.Run(name, func(t *testing.T) {
@@ -217,22 +226,22 @@ func TestNonGemini4FastAndUltrafastDefaults(t *testing.T) {
 
 func TestProviderWindows(t *testing.T) {
 	tests := map[string]struct{ check func(*testing.T) }{
-		"success: plan has exactly five measured rows": {func(t *testing.T) {
-			assertRegisteredWindows(t, "antigravity")
+		"success: the removed Google AI Ultra plan has no measured row": {func(t *testing.T) {
+			equal(t, 0, len(rowsForBackend(policy.Rows(), "antigravity")))
 			var groups []string
 			for _, row := range policy.Rows() {
 				switch row.Backend {
-				case "vertex", "antigravity", "gemini", "anthropic":
+				case "vertex", "gemini", "anthropic":
 					groups = append(groups, row.Backend)
 				}
 			}
-			equal(t, []string{"vertex", "antigravity", "gemini", "anthropic"}, slices.Compact(groups))
+			equal(t, []string{"vertex", "gemini", "anthropic"}, slices.Compact(groups))
 		}},
-		"success: api has exactly three measured rows": {func(t *testing.T) {
+		"success: api has exactly four measured rows": {func(t *testing.T) {
 			assertRegisteredWindows(t, "gemini")
 		}},
 		"success: listed unknowns remain unmeasured": {func(t *testing.T) {
-			for _, id := range []string{"antigravity/gemini-pro-orchestrator", "antigravity/gemini-9-xenon", "gemini/gemini-4-argon", "gemini/gemini-9-xenon"} {
+			for _, id := range []string{"antigravity/gemini-4-neon", "antigravity/gemini-9-xenon", "gemini/gemini-4-argon", "gemini/gemini-9-xenon"} {
 				provider, _, _ := strings.Cut(id, "/")
 				r := listedResolver(proxymodels.Route{ID: id, Provider: provider})
 				got := modelFor(t, r, "claude-"+id)
@@ -257,7 +266,7 @@ func TestProviderWindows(t *testing.T) {
 			for _, want := range []struct {
 				id, provider string
 				window       int64
-			}{{"gemini-4-neon", "vertex", 1048576}, {"vertex/gemini-4-neon", "vertex", 1048576}, {"gemini/gemini-4-neon", "gemini", 1048576}, {"antigravity/gemini-4-neon", "antigravity", 512000}} {
+			}{{"gemini-4-neon", "vertex", 1048576}, {"vertex/gemini-4-neon", "vertex", 1048576}, {"gemini/gemini-4-neon", "gemini", 1048576}} {
 				for variant, r := range map[string]policy.Resolver{"empty": {}, "listed": listed} {
 					got := modelFor(t, r, "claude-"+want.id+"[1m]")
 					if got.Backend != want.provider || got.Transport != "proxy" || got.BackendID != want.id || got.BackendWindow != want.window {
@@ -267,7 +276,7 @@ func TestProviderWindows(t *testing.T) {
 			}
 		}},
 		"success: retired api names have no policy row": {func(t *testing.T) {
-			r := listedResolver(proxymodels.Route{ID: "gemini/gemini-4-carbon", Provider: "gemini"}, proxymodels.Route{ID: "antigravity/gemini-4-carbon", Provider: "antigravity"})
+			r := listedResolver(proxymodels.Route{ID: "gemini/gemini-4-carbon", Provider: "gemini"})
 			for _, model := range []string{"gemini-4-carbon", "gemini-4-hydrogen", "gemini-4-neon", "gemini-pro-orchestrator-carbon", "gemini-pro-orchestrator-neon"} {
 				id := "google-ai/" + model
 				if got := r.ResolveBackend(id); got != nil {
@@ -361,8 +370,8 @@ func TestVertexFlashCyber(t *testing.T) {
 					bare = append(bare, row.BackendID)
 				}
 			}
-			if len(got) != 55 || len(bare) != 12 {
-				t.Errorf("Vertex registrations: %d total and %d bare %q; want 55 and 12", len(got), len(bare), bare)
+			if len(got) != 57 || len(bare) != 13 {
+				t.Errorf("Vertex registrations: %d total and %d bare %q; want 57 and 13", len(got), len(bare), bare)
 			}
 			r := policy.Resolver{}
 			for _, id := range []string{cyber, "vertex/" + cyber} {

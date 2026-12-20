@@ -22,13 +22,6 @@ func TestProviderGuidance(t *testing.T) {
 		doctorReady                        string
 	}
 	tests := map[string]struct{ provider guidance }{
-		"success: plan has specific checks and remedies": {guidance{
-			provider: "antigravity", label: "Google AI Ultra plan", doctorReady: "authenticated",
-			ready:     []string{"a stored sign-in for the OAuth client in use"},
-			missing:   []string{`"` + opts.ProxyBinary + `" antigravity auth login`},
-			invalid:   []string{`"` + opts.ProxyBinary + `" antigravity auth status`, "antigravity auth login", "CCP_ANTIGRAVITY_CLIENT_ID", "CCP_ANTIGRAVITY_CLIENT_SECRET", "CCP_ANTIGRAVITY_BASE_URL", "CCP_ANTIGRAVITY_USER_AGENT", "antigravity section", "config.json"},
-			forbidden: []string{"google-ai", "googleAi", "GOOGLE_AI", "Vertex", "gcloud"},
-		}},
 		"success: gemini asks for a key rather than login": {guidance{
 			provider: "gemini", label: "Gemini API", doctorReady: "API key present",
 			ready:     []string{"API key presence and Gemini API settings"},
@@ -104,7 +97,6 @@ func assertFailedProviderStatus(t *testing.T, healthy readiness.SharedChecks, ms
 			env            map[string]string
 			spawn          bool
 		}{
-			{"antigravity", "auth-unknown", nil, true},
 			{"gemini", "auth-unknown", nil, true},
 			{"ollama", "auth-unknown", nil, true},
 			{"orcarouter", "auth-unknown", nil, true},

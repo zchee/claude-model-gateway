@@ -79,7 +79,9 @@ func (r Resolver) BackendID(id string) string {
 
 func baseID(id string) string {
 	if strings.HasPrefix(id, "gpt-") {
-		// The proxy writes persistent reasoning after the tier (gpt-6.3-astra-fast-persistent), so it is cut first.
+		// The proxy writes the Daybreak Blue access program last and persistent reasoning after the tier
+		// (gpt-6.3-astra-fast-persistent-daybreak), so each is cut once, outermost first. Neither changes the model.
+		id = strings.TrimSuffix(id, "-daybreak")
 		id = strings.TrimSuffix(id, "-persistent")
 		if base, ok := strings.CutSuffix(id, "-ultrafast"); ok {
 			return base
@@ -88,16 +90,17 @@ func baseID(id string) string {
 	}
 	if base, ok := strings.CutSuffix(id, "-fast"); ok {
 		switch base {
-		case "gemini-4-argon", "gemini-4-carbon", "gemini-4-hydrogen", "gemini-4-neon", "gemini-3.8-flash-cyber",
-			"vertex/gemini-4-argon", "vertex/gemini-4-carbon", "vertex/gemini-4-hydrogen", "vertex/gemini-4-neon", "vertex/gemini-3.8-flash-cyber":
+		case "gemini-helium", "gemini-4-argon", "gemini-4-carbon", "gemini-4-hydrogen", "gemini-4-neon", "gemini-3.8-flash-cyber",
+			"vertex/gemini-helium", "vertex/gemini-4-argon", "vertex/gemini-4-carbon", "vertex/gemini-4-hydrogen", "vertex/gemini-4-neon",
+			"vertex/gemini-3.8-flash-cyber":
 			return base
 		}
 	}
 	return id
 }
 
-// WindowModelID returns the ID whose window and compaction state a model shares: a Codex service-tier or
-// persistent-reasoning ID maps to its base model, and a Vertex Priority PayGo ID maps to its base in the same spelling.
+// WindowModelID returns the ID whose window and compaction state a model shares: a Codex service-tier,
+// persistent-reasoning or Daybreak ID maps to its base model, and a Vertex Priority PayGo ID maps to its base in the same spelling.
 func (r Resolver) WindowModelID(id string) string { return cmp.Or(baseID(r.BackendID(id)), "default") }
 
 func (r Resolver) providerPolicy(provider, id string) Model {

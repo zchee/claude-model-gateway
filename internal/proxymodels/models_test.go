@@ -158,12 +158,12 @@ func TestProviderLabel(t *testing.T) {
 		"success: opencode": {"opencode", "OpenCode"}, "success: kimi": {"kimi", "Kimi"}, "success: unknown": {"mistral", "Mistral"},
 		"success: codex": {"codex", "Codex"}, "success: cursor": {"cursor", "Cursor"}, "success: grok": {"grok", "Grok"},
 		"success: lmstudio": {"lmstudio", "LM Studio"}, "success: local": {"local", "Local GGUF"}, "success: muse": {"muse", "Muse"},
-		"success: antigravity": {"antigravity", "Google AI Ultra plan"},
-		"success: gemini":      {"gemini", "Gemini API"},
-		"success: ollama":      {"ollama", "Ollama Cloud"},
-		"success: orcarouter":  {"orcarouter", "OrcaRouter"},
-		"success: vllm":        {"vllm", "vLLM"},
-		"success: vertex":      {"vertex", "Vertex AI"}, "success: empty": {"", "Proxy"},
+		"success: removed antigravity provider is generic": {"antigravity", "Antigravity"},
+		"success: gemini":     {"gemini", "Gemini API"},
+		"success: ollama":     {"ollama", "Ollama Cloud"},
+		"success: orcarouter": {"orcarouter", "OrcaRouter"},
+		"success: vllm":       {"vllm", "vLLM"},
+		"success: vertex":     {"vertex", "Vertex AI"}, "success: empty": {"", "Proxy"},
 		"success: capitalize constructor provider": {"constructor", "Constructor"},
 	}
 	for name, tt := range tests {
@@ -213,12 +213,11 @@ func TestRetiredProviderListing(t *testing.T) {
 
 func TestDisplayName(t *testing.T) {
 	tests := map[string]struct{ id, provider, want string }{
-		"success: opencode":    {"glm-5.3", "opencode", "glm-5.3 (OpenCode)"},
-		"success: antigravity": {"antigravity/gemini-4-carbon", "antigravity", "antigravity/gemini-4-carbon (Google AI Ultra plan)"},
-		"success: gemini":      {"gemini/gemini-4-carbon", "gemini", "gemini/gemini-4-carbon (Gemini API)"},
-		"success: ollama":      {"ollama/gemma4:31b", "ollama", "ollama/gemma4:31b (Ollama Cloud)"},
-		"success: orcarouter":  {"orcarouter/auto", "orcarouter", "orcarouter/auto (OrcaRouter)"},
-		"success: vllm":        {"vllm/Qwen/Qwen3-32B", "vllm", "vllm/Qwen/Qwen3-32B (vLLM)"},
+		"success: opencode":   {"glm-5.3", "opencode", "glm-5.3 (OpenCode)"},
+		"success: gemini":     {"gemini/gemini-4-carbon", "gemini", "gemini/gemini-4-carbon (Gemini API)"},
+		"success: ollama":     {"ollama/gemma4:31b", "ollama", "ollama/gemma4:31b (Ollama Cloud)"},
+		"success: orcarouter": {"orcarouter/auto", "orcarouter", "orcarouter/auto (OrcaRouter)"},
+		"success: vllm":       {"vllm/Qwen/Qwen3-32B", "vllm", "vllm/Qwen/Qwen3-32B (vLLM)"},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {

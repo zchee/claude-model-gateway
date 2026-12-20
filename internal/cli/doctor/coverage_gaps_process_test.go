@@ -327,10 +327,10 @@ func TestDoctorRetainsLiveReplacementWorkerAndProxyRecords(t *testing.T) {
 	}
 }
 
-func TestDoctorAntigravityAndGeminiFast(t *testing.T) {
+func TestDoctorVertexWindowsAndGeminiFast(t *testing.T) {
 	const (
-		proxyBody   = `{"object":"list","data":[{"id":"antigravity/gemini-4-carbon","display_name":"antigravity/gemini-4-carbon (antigravity)"},{"id":"antigravity/gemini-4-neon","display_name":"antigravity/gemini-4-neon (antigravity)"},{"id":"gemini-4-carbon-fast","display_name":"gemini-4-carbon-fast (vertex)"}]}`
-		listingBody = `{"object":"list","data":[{"id":"claude-gpt-6-astra[1m]"},{"id":"claude-antigravity/gemini-4-carbon[1m]"},{"id":"claude-antigravity/gemini-4-neon[1m]"},{"id":"claude-gemini-4-carbon-fast[1m]"}]}`
+		proxyBody   = `{"object":"list","data":[{"id":"vertex/xai/grok-4.7","display_name":"vertex/xai/grok-4.7 (vertex)"},{"id":"gemini-helium-fast","display_name":"gemini-helium-fast (vertex)"},{"id":"gemini-4-carbon-fast","display_name":"gemini-4-carbon-fast (vertex)"}]}`
+		listingBody = `{"object":"list","data":[{"id":"claude-gpt-6-astra[1m]"},{"id":"claude-vertex/xai/grok-4.7[1m]"},{"id":"claude-gemini-helium-fast[1m]"},{"id":"claude-gemini-4-carbon-fast[1m]"}]}`
 	)
 	f := docCliTNewFixture(t, docCliTOptions{
 		proxyModelsBody:     proxyBody,
@@ -348,11 +348,10 @@ func TestDoctorAntigravityAndGeminiFast(t *testing.T) {
 	}
 	assertDoctorStatusCWD(t, cwdWitness, f.project)
 	docLstTAssert(t, docLstTResult{code: code, log: f.log.String(), errs: f.errs.String()}, docLstTExpect{code: 0}.with(docLstTLog,
-		"proxy antigravity auth: authenticated",
 		"proxy vertex auth: authenticated",
 		"live shim model ids: PASS (match the installed policy)",
-		"antigravity/gemini-4-carbon | claude-antigravity/gemini-4-carbon[1m] | 1048576 | 1000000 | 1000000 | unverified (native engine headroom) | synthetic-413 | 1008576 (derived) | 2026-12-03",
-		"antigravity/gemini-4-neon | claude-antigravity/gemini-4-neon[1m] | 512000 | 512000 | 1000000 | unverified (native engine headroom) | synthetic-413 | 472000 (derived) | 2026-12-03",
+		"vertex/xai/grok-4.7 | claude-vertex/xai/grok-4.7[1m] | 524288 | 524288 | 1000000 | unverified (native engine headroom) | synthetic-413 | 484288 (derived) | 2026-11-12",
+		"gemini-helium-fast | claude-gemini-helium-fast[1m] | 1048576 | 1000000 | 1000000 | unverified (native engine headroom) | synthetic-413 | 1008576 (derived) | 2026-12-21",
 		"gemini-4-carbon-fast | claude-gemini-4-carbon-fast[1m] | 1048576 | 1000000 | 1000000 | unverified (native engine headroom) | synthetic-413 | 1008576 (derived) | 2026-11-12"))
 }
 

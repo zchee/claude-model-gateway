@@ -400,10 +400,10 @@ printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"SessionStart","additional
 				}
 			},
 		},
-		// Catches a skill document that drops a Google AI command, a Google AI client variable or a model
-		// id from its code. Only exact literals in code spans or fenced blocks are checked (the rules are on
+		// Catches a skill document that drops a Gemini status command, a tier literal or a Gemini model id
+		// from its code. Only exact literals in code spans or fenced blocks are checked (the rules are on
 		// hookaTSkillLiteralProblems); the prose around them is reviewed by a person.
-		"success: skill names the Google AI commands, client variables and model ids in code": {
+		"success: skill names the Gemini commands, tier literals and model ids in code": {
 			check: func(t *testing.T, root string) {
 				for _, problem := range hookaTSkillLiteralProblems(hookaTAsset(t, root, hookaTSkillPath)) {
 					t.Errorf("%s: %s", hookaTSkillPath, problem)

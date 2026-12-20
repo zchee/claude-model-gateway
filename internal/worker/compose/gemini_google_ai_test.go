@@ -43,20 +43,24 @@ const (
 	geminiUpstreamStatusHeader = "X-Model-Gateway-Upstream-Status"
 	// geminiTrigger is a 1048576-token Gemini window less the guard's 40000 tokens of headroom.
 	geminiTrigger = 1048576 - 40000
-	// geminiVertexLabel and geminiGoogleAILabel are the provider labels a refusal names.
-	geminiVertexLabel   = "Vertex AI"
-	geminiGoogleAILabel = "Google AI Ultra plan"
+	// grokVertexTrigger is Vertex AI Grok 4.7's 524288-token window less the guard's 40000 tokens of
+	// headroom: the measured row below the [1m] alias's 1000000.
+	grokVertexTrigger = 524288 - 40000
+	// geminiVertexLabel and geminiAPILabel are the provider labels a refusal names.
+	geminiVertexLabel = "Vertex AI"
+	geminiAPILabel    = "Gemini API"
 	// geminiCredentialMarker and geminiKeyMarker stand in for a claude.ai credential the client sends;
 	// they are fixture markers, not credentials.
 	geminiCredentialMarker = "Bearer gemini-fixture-claude-credential"
 	geminiKeyMarker        = "gemini-fixture-claude-key"
 )
 
-// geminiDevRows is what claude-code-proxy's dev branch lists for Vertex AI and Google AI: each Gemini 4
-// model under its bare id and again as vertex/<id>, each spelling with its -fast Priority PayGo name,
-// and the google-ai provider's fixed list under its antigravity/ prefix.
+// geminiDevRows is what claude-code-proxy's dev branch lists for Vertex AI and the Gemini API: each
+// Gemini 4 model and Gemini Helium under its bare id and again as vertex/<id>, each spelling with its
+// -fast Priority PayGo name, the Gemini API's fixed list under its gemini/ prefix, and Vertex AI's
+// Grok 4.7, whose measured window is smaller than the [1m] alias's.
 func geminiDevRows() [][2]string {
-	models := []string{"gemini-4-argon", "gemini-4-carbon", "gemini-4-hydrogen", "gemini-4-neon"}
+	models := geminiVertexFastModels()
 	var rows [][2]string
 	for _, model := range models {
 		rows = append(rows, [2]string{model, "vertex"}, [2]string{model + "-fast", "vertex"})
@@ -64,10 +68,20 @@ func geminiDevRows() [][2]string {
 	for _, model := range models {
 		rows = append(rows, [2]string{"vertex/" + model, "vertex"}, [2]string{"vertex/" + model + "-fast", "vertex"})
 	}
-	for _, model := range []string{"gemini-4-hydrogen", "gemini-4-neon", "gemini-4-carbon", "gemini-pro-orchestrator-carbon", "gemini-pro-orchestrator-neon"} {
-		rows = append(rows, [2]string{"antigravity/" + model, "antigravity"})
+	for _, model := range geminiAPIModels() {
+		rows = append(rows, [2]string{"gemini/" + model, "gemini"})
 	}
-	return rows
+	return append(rows, [2]string{"vertex/xai/grok-4.7", "vertex"})
+}
+
+// geminiVertexFastModels are the Gemini models Vertex AI also lists with a -fast Priority PayGo name.
+func geminiVertexFastModels() []string {
+	return []string{"gemini-4-argon", "gemini-4-carbon", "gemini-4-hydrogen", "gemini-4-neon", "gemini-helium"}
+}
+
+// geminiAPIModels are the models the Gemini API provider lists under its gemini/ prefix.
+func geminiAPIModels() []string {
+	return []string{"gemini-4-carbon", "gemini-4-hydrogen", "gemini-4-neon", "gemini-helium"}
 }
 
 // geminiListing renders the proxy's /v1/models document. claude-code-proxy names a row's provider in
@@ -119,7 +133,7 @@ func geminiError(status int, message string) geminiAnswer {
 	}
 }
 
-// geminiRefusal is Gemini's own refusal of an over-long prompt as the proxy's vertex and google-ai
+// geminiRefusal is Gemini's own refusal of an over-long prompt as the proxy's vertex and gemini
 // providers pass it on: a 400 whose text names Gemini's counts, which the gateway does not read.
 func geminiRefusal() geminiAnswer {
 	return geminiError(http.StatusBadRequest, "400 The input token count (1100000) exceeds the maximum number of tokens allowed (1048576).")
@@ -364,32 +378,30 @@ func geminiPicker(id, displayName string, window int64) geminiPickerRow {
 	return geminiPickerRow{ID: id, DisplayName: displayName, Type: "model", Window: window}
 }
 
-// geminiDevPicker is the picker for geminiDevRows: one row per Gemini 4 model and per -fast name,
-// under the bare spelling, and the five Google AI rows.
+// geminiDevPicker is the Gemini part of the picker for geminiDevRows: one row per Vertex AI Gemini
+// model and per -fast name, under the bare spelling, and the Gemini API rows.
 func geminiDevPicker() []geminiPickerRow {
 	var rows []geminiPickerRow
-	for _, model := range []string{"gemini-4-argon", "gemini-4-carbon", "gemini-4-hydrogen", "gemini-4-neon"} {
+	for _, model := range geminiVertexFastModels() {
 		rows = append(rows,
 			geminiPicker("claude-"+model+"[1m]", model+" (Vertex AI)", 1000000),
 			geminiPicker("claude-"+model+"-fast[1m]", model+"-fast (Vertex AI)", 1000000),
 		)
 	}
-	return append(rows, geminiGoogleAIPicker()...)
+	return append(rows, geminiAPIPicker()...)
 }
 
-// geminiGoogleAIPicker is the picker row of each model the google-ai provider lists.
-func geminiGoogleAIPicker() []geminiPickerRow {
-	return []geminiPickerRow{
-		geminiPicker("claude-antigravity/gemini-4-hydrogen[1m]", "antigravity/gemini-4-hydrogen (Google AI Ultra plan)", 1000000),
-		geminiPicker("claude-antigravity/gemini-4-neon[1m]", "antigravity/gemini-4-neon (Google AI Ultra plan)", 512000),
-		geminiPicker("claude-antigravity/gemini-4-carbon[1m]", "antigravity/gemini-4-carbon (Google AI Ultra plan)", 1000000),
-		geminiPicker("claude-antigravity/gemini-pro-orchestrator-carbon[1m]", "antigravity/gemini-pro-orchestrator-carbon (Google AI Ultra plan)", 1000000),
-		geminiPicker("claude-antigravity/gemini-pro-orchestrator-neon[1m]", "antigravity/gemini-pro-orchestrator-neon (Google AI Ultra plan)", 512000),
+// geminiAPIPicker is the picker row of each model the Gemini API provider lists.
+func geminiAPIPicker() []geminiPickerRow {
+	var rows []geminiPickerRow
+	for _, model := range geminiAPIModels() {
+		rows = append(rows, geminiPicker("claude-gemini/"+model+"[1m]", "gemini/"+model+" (Gemini API)", 1000000))
 	}
+	return rows
 }
 
 // TestGeminiOverflowRefusalAtTheWorker decides how the worker answers Gemini's own refusal of an
-// over-long prompt, which the proxy's vertex and google-ai providers pass on as a 400 with Google's
+// over-long prompt, which the proxy's vertex and gemini providers pass on as a 400 with Google's
 // text: with the 413 that makes Claude Code compact, naming the upstream's 400. The gateway does not
 // read Gemini's counts. The limit it reports is the row's configured window, and the count is the
 // session's previous turn usage, or none on a fresh session. Any other 400 passes through unchanged.
@@ -405,18 +417,18 @@ func TestGeminiOverflowRefusalAtTheWorker(t *testing.T) {
 		answer         geminiAnswer
 		limit          int64 // limit the 413 reports; zero when the 400 must pass through
 	}{
-		"success: Google AI Carbon on a fresh session reports its configured window and no count": {
-			model: "claude-antigravity/gemini-4-carbon[1m]", forward: "antigravity/gemini-4-carbon", answer: geminiRefusal(), limit: 1000000,
+		"success: Gemini API Carbon on a fresh session reports its configured window and no count": {
+			model: "claude-gemini/gemini-4-carbon[1m]", forward: "gemini/gemini-4-carbon", answer: geminiRefusal(), limit: 1000000,
 		},
-		"success: Google AI Neon reports its own 512000 window, not the 1048576 Gemini's text names": {
-			model: "claude-antigravity/gemini-4-neon[1m]", forward: "antigravity/gemini-4-neon", answer: geminiRefusal(), limit: 512000,
+		"success: Vertex AI Grok 4.7 reports its own 524288 window, not the 1048576 the refusal's text names": {
+			model: "claude-vertex/xai/grok-4.7[1m]", forward: "vertex/xai/grok-4.7", answer: geminiRefusal(), limit: 524288,
 		},
 		"success: Vertex AI Argon on a fresh session reports its configured window and no count": {
 			model: "claude-gemini-4-argon[1m]", forward: "gemini-4-argon", answer: geminiRefusal(), limit: 1000000,
 		},
-		"success: Google AI Carbon after an earlier turn reports that turn's usage, not Gemini's count": {
-			earlier: "claude-antigravity/gemini-4-carbon[1m]", earlierForward: "antigravity/gemini-4-carbon", earlierUsage: 300000,
-			model: "claude-antigravity/gemini-4-carbon[1m]", forward: "antigravity/gemini-4-carbon", answer: geminiRefusal(), limit: 1000000,
+		"success: Gemini API Carbon after an earlier turn reports that turn's usage, not Gemini's count": {
+			earlier: "claude-gemini/gemini-4-carbon[1m]", earlierForward: "gemini/gemini-4-carbon", earlierUsage: 300000,
+			model: "claude-gemini/gemini-4-carbon[1m]", forward: "gemini/gemini-4-carbon", answer: geminiRefusal(), limit: 1000000,
 		},
 		"success: Vertex AI Argon after an earlier turn reports that turn's usage, not Gemini's count": {
 			earlier: "claude-gemini-4-argon[1m]", earlierForward: "gemini-4-argon", earlierUsage: 300000,
@@ -427,8 +439,8 @@ func TestGeminiOverflowRefusalAtTheWorker(t *testing.T) {
 			model: "claude-gemini-4-carbon-fast[1m]", forward: "gemini-4-carbon-fast", answer: geminiRefusal(), limit: 1000000,
 		},
 		"error: a 400 about something else passes through byte for byte": {
-			model: "claude-antigravity/gemini-4-carbon[1m]", forward: "antigravity/gemini-4-carbon",
-			answer: geminiError(http.StatusBadRequest, "stop_sequences is not supported by the Google AI Ultra plan"),
+			model: "claude-gemini/gemini-4-carbon[1m]", forward: "gemini/gemini-4-carbon",
+			answer: geminiError(http.StatusBadRequest, "stop_sequences is not supported by this model"),
 		},
 	}
 	for name, tt := range tests {
@@ -541,6 +553,8 @@ func TestGeminiFastNamesHaveNoRowOfTheirOwn(t *testing.T) {
 		"success: vertex/gemini-4-carbon-fast":   {"vertex/gemini-4-carbon-fast"},
 		"success: vertex/gemini-4-hydrogen-fast": {"vertex/gemini-4-hydrogen-fast"},
 		"success: vertex/gemini-4-neon-fast":     {"vertex/gemini-4-neon-fast"},
+		"success: gemini-helium-fast":            {"gemini-helium-fast"},
+		"success: vertex/gemini-helium-fast":     {"vertex/gemini-helium-fast"},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -584,6 +598,10 @@ func TestGeminiFastNameSharesItsModelsGuard(t *testing.T) {
 			geminiForwarded(s, "claude-gemini-4-neon-fast[1m]", "gemini-4-neon-fast", geminiTrigger+1),
 			geminiRefused(s, "claude-gemini-4-neon[1m]", geminiVertexLabel, geminiTrigger+1, geminiTrigger),
 		}},
+		"success: Helium's -fast name and its base name share one guard": {[]geminiTurn{
+			geminiForwarded(s, "claude-gemini-helium-fast[1m]", "gemini-helium-fast", geminiTrigger+1),
+			geminiRefused(s, "claude-gemini-helium[1m]", geminiVertexLabel, geminiTrigger+1, geminiTrigger),
+		}},
 		"success: at the trigger every turn reaches the proxy under the name the client chose": {[]geminiTurn{
 			geminiForwarded(s, "claude-gemini-4-carbon-fast[1m]", "gemini-4-carbon-fast", geminiTrigger),
 			geminiForwarded(s, "claude-gemini-4-carbon[1m]", "gemini-4-carbon", 1000),
@@ -619,16 +637,16 @@ func TestGeminiWindowsAtTheWorker(t *testing.T) {
 		model, forward, label string
 		advertised, trigger   int64
 	}{
-		"success: Google AI Carbon advertises 1000000 and refuses only past 1008576": {
-			model: "claude-antigravity/gemini-4-carbon[1m]", forward: "antigravity/gemini-4-carbon", label: geminiGoogleAILabel, advertised: 1000000, trigger: 1008576,
+		"success: Gemini API Carbon advertises 1000000 and refuses only past 1008576": {
+			model: "claude-gemini/gemini-4-carbon[1m]", forward: "gemini/gemini-4-carbon", label: geminiAPILabel, advertised: 1000000, trigger: 1008576,
 		},
-		"success: Google AI Neon advertises 512000 and refuses only past 472000": {
-			model: "claude-antigravity/gemini-4-neon[1m]", forward: "antigravity/gemini-4-neon", label: geminiGoogleAILabel, advertised: 512000, trigger: 472000,
+		"success: Vertex AI Grok 4.7 advertises 524288 and refuses only past 484288": {
+			model: "claude-vertex/xai/grok-4.7[1m]", forward: "vertex/xai/grok-4.7", label: geminiVertexLabel, advertised: 524288, trigger: grokVertexTrigger,
 		},
 		"success: Vertex AI Carbon advertises 1000000 and refuses only past 1008576": {
 			model: "claude-gemini-4-carbon[1m]", forward: "gemini-4-carbon", label: geminiVertexLabel, advertised: 1000000, trigger: 1008576,
 		},
-		"success: Vertex AI Neon keeps Vertex AI's window, not Google AI's 512000": {
+		"success: Vertex AI Neon advertises 1000000 and refuses only past 1008576": {
 			model: "claude-gemini-4-neon[1m]", forward: "gemini-4-neon", label: geminiVertexLabel, advertised: 1000000, trigger: 1008576,
 		},
 	}
@@ -652,9 +670,9 @@ func TestGeminiWindowsAtTheWorker(t *testing.T) {
 	}
 }
 
-// TestGeminiNamesThatAreNotTiers decides the names that look like a Priority PayGo or Google AI
-// name and are not one: -fast on any other Gemini id, -ultrafast on a Gemini 4 id, the
-// vertex/google/ spelling, the orchestrator id without its model suffix, the provider's obsolete
+// TestGeminiNamesThatAreNotTiers decides the names that look like a Priority PayGo or Gemini name
+// and are not one: -fast on any other Gemini id, -ultrafast on a Gemini 4 id, the vertex/google/
+// spelling, an antigravity/ id of the removed Google AI Ultra plan provider, the obsolete
 // google-ai-plan spelling, and aliases invented from listed ids. Absent from the listing, none is a
 // proxy route and the turn goes to api.anthropic.com. Listed, each is an unmeasured row of its own
 // with no [1m] alias that shares no guard with the model it resembles. Every case compares the
@@ -727,27 +745,23 @@ func TestGeminiNamesThatAreNotTiers(t *testing.T) {
 			rows:  geminiDevRows(),
 			turns: []geminiTurn{geminiNative(s, "claude-google/gemini-4-argon[1m]")},
 		},
-		"error: the orchestrator id without its model suffix is not routed when absent from the listing": {
+		"error: an antigravity/ id of the removed Google AI Ultra plan is not routed when absent from the listing": {
 			rows:  geminiDevRows(),
-			turns: []geminiTurn{geminiNative(s, "claude-antigravity/gemini-pro-orchestrator")},
+			turns: []geminiTurn{geminiNative(s, "claude-antigravity/gemini-4-carbon[1m]")},
 		},
-		"error: listed, the orchestrator id without its model suffix is an unmeasured row with no guard": {
-			rows: listed("antigravity", "antigravity/gemini-pro-orchestrator", "antigravity/gemini-9-xenon"),
-			extra: []geminiPickerRow{
-				geminiPicker("claude-antigravity/gemini-pro-orchestrator", "antigravity/gemini-pro-orchestrator (Google AI Ultra plan)", 200000),
-				geminiPicker("claude-antigravity/gemini-9-xenon", "antigravity/gemini-9-xenon (Google AI Ultra plan)", 200000),
-			},
+		"error: listed by an older proxy, an antigravity/ id is an unmeasured row with no plan label and no guard": {
+			rows:  listed("antigravity", "antigravity/gemini-4-carbon"),
+			extra: []geminiPickerRow{geminiPicker("claude-antigravity/gemini-4-carbon", "antigravity/gemini-4-carbon (Antigravity)", 200000)},
 			turns: []geminiTurn{
-				geminiForwarded(s, "claude-antigravity/gemini-pro-orchestrator", "antigravity/gemini-pro-orchestrator", geminiTrigger+1),
-				geminiForwarded(s, "claude-antigravity/gemini-pro-orchestrator", "antigravity/gemini-pro-orchestrator", 1000),
-				geminiForwarded(s, "claude-antigravity/gemini-pro-orchestrator-carbon[1m]", "antigravity/gemini-pro-orchestrator-carbon", 1000),
+				geminiForwarded(s, "claude-antigravity/gemini-4-carbon", "antigravity/gemini-4-carbon", geminiTrigger+1),
+				geminiForwarded(s, "claude-antigravity/gemini-4-carbon", "antigravity/gemini-4-carbon", 1000),
 			},
 		},
 		"error: aliases invented from a listed unmeasured id are not routed": {
-			rows: append(listed("vertex", "gemini-3.5-flash-fast"), [2]string{"antigravity/gemini-9-xenon", "antigravity"}),
+			rows: append(listed("vertex", "gemini-3.5-flash-fast"), [2]string{"gemini/gemini-9-xenon", "gemini"}),
 			extra: []geminiPickerRow{
 				geminiPicker("claude-gemini-3.5-flash-fast", "gemini-3.5-flash-fast (Vertex AI)", 200000),
-				geminiPicker("claude-antigravity/gemini-9-xenon", "antigravity/gemini-9-xenon (Google AI Ultra plan)", 200000),
+				geminiPicker("claude-gemini/gemini-9-xenon", "gemini/gemini-9-xenon (Gemini API)", 200000),
 			},
 			turns: []geminiTurn{
 				geminiNative(s, "claude-vertex/gemini-3.5-flash-fast"),
@@ -758,13 +772,13 @@ func TestGeminiNamesThatAreNotTiers(t *testing.T) {
 			rows:  geminiDevRows(),
 			turns: []geminiTurn{geminiNative(s, "claude-google-ai-plan/gemini-4-carbon[1m]")},
 		},
-		"error: listed, the obsolete google-ai-plan/ spelling has no window row, no [1m] alias, no plan label and no guard": {
+		"error: listed, the obsolete google-ai-plan/ spelling has no window row, no [1m] alias, no known label and no guard": {
 			rows:  listed("google-ai-plan", "google-ai-plan/gemini-4-carbon"),
 			extra: []geminiPickerRow{geminiPicker("claude-google-ai-plan/gemini-4-carbon", "google-ai-plan/gemini-4-carbon (Google-ai-plan)", 200000)},
 			turns: []geminiTurn{
 				geminiForwarded(s, "claude-google-ai-plan/gemini-4-carbon", "google-ai-plan/gemini-4-carbon", geminiTrigger+1),
 				geminiForwarded(s, "claude-google-ai-plan/gemini-4-carbon", "google-ai-plan/gemini-4-carbon", 1000),
-				geminiForwarded(s, "claude-antigravity/gemini-4-carbon[1m]", "antigravity/gemini-4-carbon", 1000),
+				geminiForwarded(s, "claude-gemini/gemini-4-carbon[1m]", "gemini/gemini-4-carbon", 1000),
 			},
 		},
 	}
@@ -808,9 +822,9 @@ func TestGeminiLearnedCapStaysWithItsModel(t *testing.T) {
 			geminiForwarded(probeSession, "claude-vertex/gemini-4-carbon[1m]", "vertex/gemini-4-carbon", learned+10000),
 			geminiForwarded(probeSession, "claude-vertex/gemini-4-carbon[1m]", "vertex/gemini-4-carbon", 1000),
 		}},
-		"success: Google AI's Carbon keeps its own trigger": {[]geminiTurn{
-			geminiForwarded(probeSession, "claude-antigravity/gemini-4-carbon[1m]", "antigravity/gemini-4-carbon", learned+10000),
-			geminiForwarded(probeSession, "claude-antigravity/gemini-4-carbon[1m]", "antigravity/gemini-4-carbon", 1000),
+		"success: the Gemini API's Carbon keeps its own trigger": {[]geminiTurn{
+			geminiForwarded(probeSession, "claude-gemini/gemini-4-carbon[1m]", "gemini/gemini-4-carbon", learned+10000),
+			geminiForwarded(probeSession, "claude-gemini/gemini-4-carbon[1m]", "gemini/gemini-4-carbon", 1000),
 		}},
 	}
 	for name, tt := range tests {
@@ -822,31 +836,30 @@ func TestGeminiLearnedCapStaysWithItsModel(t *testing.T) {
 }
 
 // geminiCatalogRows is the listing that names both spellings of a Gemini model, a -fast name, and
-// the google-ai provider's whole fixed list, as the proxy's dev branch serves it.
+// the Gemini API provider's whole fixed list, as the proxy's dev branch serves it.
 func geminiCatalogRows() [][2]string {
 	return [][2]string{
 		{"gemini-4-argon", "vertex"},
 		{"gemini-4-carbon-fast", "vertex"},
 		{"vertex/gemini-4-argon", "vertex"},
 		{"vertex/gemini-4-carbon-fast", "vertex"},
-		{"antigravity/gemini-4-hydrogen", "antigravity"},
-		{"antigravity/gemini-4-neon", "antigravity"},
-		{"antigravity/gemini-4-carbon", "antigravity"},
-		{"antigravity/gemini-pro-orchestrator-carbon", "antigravity"},
-		{"antigravity/gemini-pro-orchestrator-neon", "antigravity"},
+		{"gemini/gemini-4-carbon", "gemini"},
+		{"gemini/gemini-4-hydrogen", "gemini"},
+		{"gemini/gemini-4-neon", "gemini"},
+		{"gemini/gemini-helium", "gemini"},
 	}
 }
 
-// TestGoogleAIPickerRows decides the picker rows of the Vertex AI and Google AI listing: one row per
-// Gemini model, under its bare id, each with its configured window and its provider's label.
-func TestGoogleAIPickerRows(t *testing.T) {
+// TestGeminiAPIPickerRows decides the picker rows of the Vertex AI and Gemini API listing: one row
+// per Gemini model, under its bare id, each with its configured window and its provider's label.
+func TestGeminiAPIPickerRows(t *testing.T) {
 	tests := map[string]struct {
 		rows [][2]string
 		want []geminiPickerRow
 	}{
-		"success: the Google AI rows carry their own windows under the plan's label": {
+		"success: the Gemini API rows carry their own windows under the provider's label": {
 			rows: geminiCatalogRows()[4:],
-			want: geminiGoogleAIPicker(),
+			want: geminiAPIPicker(),
 		},
 		"success: a Gemini model listed under both spellings is shown once, under its bare id": {
 			rows: geminiCatalogRows()[:4],
@@ -922,10 +935,9 @@ func geminiCatalogInputs(t *testing.T) ([]string, proxymodels.Table) {
 	return ids, proxymodels.NewTable(proxymodels.ParseListing(listing.Data))
 }
 
-// TestGoogleAICatalogModels decides each Gemini row of the Sidequest catalog built from the worker's
-// picker rows: its slug, label, provider and window, each row held once. The Neon orchestrator's
-// slug is the one a board route pins after the provider's rename.
-func TestGoogleAICatalogModels(t *testing.T) {
+// TestGeminiCatalogModels decides each Gemini row of the Sidequest catalog built from the worker's
+// picker rows: its slug, label, provider and window, each row held once.
+func TestGeminiCatalogModels(t *testing.T) {
 	ids, routes := geminiCatalogInputs(t)
 	noEnv := config.LookupEnv(func(string) (string, bool) { return "", false })
 	prepared, err := catalog.Prepare(ids, catalog.Inputs{UpdatedAt: fixedClock(), Version: "0.57.0"}, policy.ResolverInputs{Routes: routes}, noEnv)
@@ -934,19 +946,17 @@ func TestGoogleAICatalogModels(t *testing.T) {
 	}
 	var models []geminiCatalogModel
 	for _, m := range prepared.Build(t.Context()).Models {
-		if m.Provider == "vertex" || m.Provider == "antigravity" {
+		if m.Provider == "vertex" || m.Provider == "gemini" {
 			models = append(models, geminiCatalogModel{Slug: m.Slug, ID: m.ID, Label: m.Label, Provider: m.Provider, ContextWindow: m.ContextWindow})
 		}
 	}
 	want := []geminiCatalogModel{
 		{Slug: "vertex-gemini-4-argon", ID: "claude-gemini-4-argon[1m]", Label: "gemini-4-argon (Vertex AI)", Provider: "vertex", ContextWindow: 1000000},
 		{Slug: "vertex-gemini-4-carbon-fast", ID: "claude-gemini-4-carbon-fast[1m]", Label: "gemini-4-carbon-fast (Vertex AI)", Provider: "vertex", ContextWindow: 1000000},
-		{Slug: "antigravity-gemini-4-hydrogen", ID: "claude-antigravity/gemini-4-hydrogen[1m]", Label: "antigravity/gemini-4-hydrogen (Google AI Ultra plan)", Provider: "antigravity", ContextWindow: 1000000},
-		{Slug: "antigravity-gemini-4-neon", ID: "claude-antigravity/gemini-4-neon[1m]", Label: "antigravity/gemini-4-neon (Google AI Ultra plan)", Provider: "antigravity", ContextWindow: 512000},
-		{Slug: "antigravity-gemini-4-carbon", ID: "claude-antigravity/gemini-4-carbon[1m]", Label: "antigravity/gemini-4-carbon (Google AI Ultra plan)", Provider: "antigravity", ContextWindow: 1000000},
-		// Past 32 characters a slug keeps its first 25 and ends in a hash of the whole.
-		{Slug: "antigravity-gemini-pro-or-a50607", ID: "claude-antigravity/gemini-pro-orchestrator-carbon[1m]", Label: "antigravity/gemini-pro-orchestrator-carbon (Google AI Ultra plan)", Provider: "antigravity", ContextWindow: 1000000},
-		{Slug: "antigravity-gemini-pro-or-d6f7c9", ID: "claude-antigravity/gemini-pro-orchestrator-neon[1m]", Label: "antigravity/gemini-pro-orchestrator-neon (Google AI Ultra plan)", Provider: "antigravity", ContextWindow: 512000},
+		{Slug: "gemini-gemini-4-carbon", ID: "claude-gemini/gemini-4-carbon[1m]", Label: "gemini/gemini-4-carbon (Gemini API)", Provider: "gemini", ContextWindow: 1000000},
+		{Slug: "gemini-gemini-4-hydrogen", ID: "claude-gemini/gemini-4-hydrogen[1m]", Label: "gemini/gemini-4-hydrogen (Gemini API)", Provider: "gemini", ContextWindow: 1000000},
+		{Slug: "gemini-gemini-4-neon", ID: "claude-gemini/gemini-4-neon[1m]", Label: "gemini/gemini-4-neon (Gemini API)", Provider: "gemini", ContextWindow: 1000000},
+		{Slug: "gemini-gemini-helium", ID: "claude-gemini/gemini-helium[1m]", Label: "gemini/gemini-helium (Gemini API)", Provider: "gemini", ContextWindow: 1000000},
 	}
 	tests := map[string]struct{ check func(t *testing.T) }{
 		"success: each listed Gemini row has its own slug, label, provider and window": {func(t *testing.T) {
@@ -962,7 +972,7 @@ func TestGoogleAICatalogModels(t *testing.T) {
 				}
 			}
 		}},
-		"success: no other Vertex AI or Google AI row, and none twice": {func(t *testing.T) {
+		"success: no other Vertex AI or Gemini API row, and none twice": {func(t *testing.T) {
 			count := map[string]int{}
 			for _, m := range models {
 				count[m.ID]++
@@ -979,17 +989,18 @@ func TestGoogleAICatalogModels(t *testing.T) {
 	}
 }
 
-// TestGoogleAICatalogReadiness decides the Google AI provider's readiness in the Sidequest catalog,
-// which follows the exit of `claude-code-proxy antigravity auth status` once the shared proxy checks
+// TestGeminiAPICatalogReadiness decides the Gemini API provider's readiness in the Sidequest catalog,
+// which follows the exit of `claude-code-proxy gemini auth status` once the shared proxy checks
 // passed. It reads no catalog row, so a row mismatch cannot hide a readiness result.
-func TestGoogleAICatalogReadiness(t *testing.T) {
+func TestGeminiAPICatalogReadiness(t *testing.T) {
 	ids, routes := geminiCatalogInputs(t)
 	dir := t.TempDir()
 	proxyBinary := filepath.Join(dir, "bin", "claude-code-proxy")
 	commandPath := filepath.Join(dir, "bin", "model-gateway")
+	configFile := filepath.Join(dir, "config.json")
 	noEnv := config.LookupEnv(func(string) (string, bool) { return "", false })
 	healthy := catalog.Checks{ProxyBinary: true, ProxyModels: true, ShimRunning: true, ServingVersionMatches: true}
-	statusCall := []geminiStatusCall{{Binary: proxyBinary, Args: []string{"antigravity", "auth", "status"}}}
+	statusCall := []geminiStatusCall{{Binary: proxyBinary, Args: []string{"gemini", "auth", "status"}}}
 
 	tests := map[string]struct {
 		checks    catalog.Checks
@@ -1000,23 +1011,23 @@ func TestGoogleAICatalogReadiness(t *testing.T) {
 		// stateOnly compares readiness without its message, whose wording is the gateway's own.
 		stateOnly bool
 	}{
-		"success: a stored sign-in for the OAuth client in use makes the rows ready": {
+		"success: a key and valid settings make the rows ready": {
 			checks: healthy, exit: 0, calls: statusCall,
-			want: catalog.Readiness{Ready: true, State: "ready", Message: "Google AI Ultra plan readiness confirms local binary, /v1/models, a stored sign-in for the OAuth client in use, shim, and serving-version checks. It does not prove a streaming request will succeed."},
+			want: catalog.Readiness{Ready: true, State: "ready", Message: "Gemini API readiness confirms local binary, /v1/models, API key presence and Gemini API settings, shim, and serving-version checks. It does not prove a streaming request will succeed."},
 		},
-		"error: no stored sign-in names the proxy's login": {
+		"error: no key names the settings that are read and the restart": {
 			checks: healthy, exit: 1, calls: statusCall,
-			want: catalog.Readiness{State: "auth-missing", Message: "claude-code-proxy has no Google AI Ultra plan sign-in. Run `\"" + proxyBinary + "\" antigravity auth login`."},
+			want: catalog.Readiness{State: "auth-missing", Message: "The Gemini API needs an API key: set CCP_GEMINI_API_KEY or GEMINI_API_KEY where the gateway starts, or gemini.apiKey in " + configFile + ". GOOGLE_API_KEY is not read, and neither are CCP_GOOGLE_AI_API_KEY and googleAi.apiKey. Then restart the gateway: `\"" + commandPath + "\" stop`, then `\"" + commandPath + "\" start`. `\"" + proxyBinary + "\" gemini auth status` shows which source is used."},
 		},
-		"error: a sign-in for another OAuth client, an older sign-in or a bad setting is config-invalid": {
+		"error: an exit 2 without the missing-key line is config-invalid": {
 			checks: healthy, exit: 2, calls: statusCall,
-			want: catalog.Readiness{State: "config-invalid", Message: "claude-code-proxy reports a stored Google AI Ultra plan sign-in it cannot use (issued to another OAuth client than the one in use, or from an older proxy version) or an invalid Google AI Ultra plan setting. Run `\"" + proxyBinary + "\" antigravity auth status` to see which: sign in again with `\"" + proxyBinary + "\" antigravity auth login`, or correct CCP_ANTIGRAVITY_CLIENT_ID, CCP_ANTIGRAVITY_CLIENT_SECRET, CCP_ANTIGRAVITY_BASE_URL or CCP_ANTIGRAVITY_USER_AGENT where the gateway starts, or the antigravity section of " + filepath.Join(dir, "config.json") + "."},
+			want: catalog.Readiness{State: "config-invalid", Message: "claude-code-proxy reports an invalid Gemini API setting. Run `\"" + proxyBinary + "\" gemini auth status` to see which one, then correct the CCP_GEMINI_* variable where the gateway starts, or the gemini section of " + configFile + "."},
 		},
 		"error: a status that did not answer is auth-unknown": {
 			checks: healthy, statusErr: context.DeadlineExceeded, calls: statusCall,
-			want: catalog.Readiness{State: "auth-unknown", Message: "claude-code-proxy could not report Google AI Ultra plan sign-in status."},
+			want: catalog.Readiness{State: "auth-unknown", Message: "claude-code-proxy could not report Gemini API API key and settings status."},
 		},
-		"error: a missing proxy binary wins over the sign-in, which is not checked": {
+		"error: a missing proxy binary wins over the key, which is not checked": {
 			checks: catalog.Checks{ProxyBinary: false, ProxyModels: true, ShimRunning: true, ServingVersionMatches: true},
 			want:   catalog.Readiness{State: "binary-missing"}, stateOnly: true,
 		},
@@ -1049,14 +1060,14 @@ func TestGoogleAICatalogReadiness(t *testing.T) {
 			if err != nil {
 				t.Fatalf("catalog.Prepare: %v", err)
 			}
-			got, ok := prepared.Build(t.Context()).Providers["antigravity"]
+			got, ok := prepared.Build(t.Context()).Providers["gemini"]
 			if !ok {
-				t.Fatal("the catalog has no google-ai readiness")
+				t.Fatal("the catalog has no Gemini API readiness")
 			}
 			if tt.stateOnly {
 				got.Message = ""
 			}
-			mustDiff(t, "google-ai readiness", tt.want, got)
+			mustDiff(t, "Gemini API readiness", tt.want, got)
 			mu.Lock()
 			defer mu.Unlock()
 			mustDiff(t, "status commands run", tt.calls, calls)

@@ -39,23 +39,24 @@ const (
 )
 
 // TestProviderFacts pins the exact facts the plugin's documents and the upstream sync ledger hold
-// about the Google AI Ultra plan provider: values a check can compare, not prose. Prose about the
-// provider is reviewed by a person, not matched by word patterns.
+// about the Google providers: values a check can compare, not prose. Prose about a provider is
+// reviewed by a person, not matched by word patterns.
 func TestProviderFacts(t *testing.T) {
 	examples := map[string]struct {
-		text, token    string
-		whole, warning bool
+		text, token string
+		whole, plan bool
 	}{
 		"success: sentence-final punctuation is not an identifier character": {text: "The proxy reads GEMINI_API_KEY.", token: "GEMINI_API_KEY", whole: true},
 		"success: prefixed key does not count":                               {text: "The proxy reads CCP_GEMINI_API_KEY.", token: "GEMINI_API_KEY"},
-		"success: the terms warning can name consequences as verbs":          {text: "Under the terms, Google forbids this third-party access and may suspend or terminate your account.\n\nRun `antigravity auth login`.", warning: true},
+		"success: a removal note is no sign-in instruction":                  {text: "claude-code-proxy no longer offers the plan, so `antigravity auth login` is gone."},
+		"success: a sign-in instruction is found":                            {text: "Run `antigravity auth login`.", plan: true},
 	}
 	var exampleErrors []error
 	for name, tt := range examples {
 		var got, want bool
 		switch tt.token {
 		case "":
-			got, want = hookaTWarnsBeforePlanLogin(tt.text), tt.warning
+			got, want = hookaTFirstProviderAction(tt.text, "antigravity auth login") >= 0, tt.plan
 		default:
 			got, want = hookaTWholeProviderToken(tt.text, tt.token), tt.whole
 		}
@@ -130,9 +131,8 @@ func TestProviderFactParsers(t *testing.T) {
 	commits := func(text string) error { return hookaTLedgerCommits(text, upstream, hookaTPortCode, hookaTPortText) }
 	notCarried := func(text string) error { return hookaTNotCarried(text, skill, "google-ai-plan") }
 	entries := "- `" + skill + "`: the reason.\n- `google-ai-plan`: the reason.\n"
-	skillText := "Run `antigravity auth login`, then `\"$HOME/.claude/claude-model-gateway/bin/claude-code-proxy\" antigravity auth status`.\n" +
-		"Set `CCP_ANTIGRAVITY_CLIENT_ID` and `CCP_ANTIGRAVITY_CLIENT_SECRET`.\n" +
-		"Models: `gemini-4-hydrogen`, `antigravity/gemini-4-carbon`, `gemini-pro-orchestrator-carbon`, `gemini-4-neon`, `gemini-pro-orchestrator-neon`.\n" +
+	skillText := "Run `ollama auth status`, then `\"$HOME/.claude/claude-model-gateway/bin/claude-code-proxy\" gemini auth status`.\n" +
+		"Models: `gemini-4-hydrogen`, `gemini/gemini-4-carbon`, `gemini-4-neon`, `gemini-helium`.\n" +
 		"```text\nclaude-gemini-4-carbon-fast[1m] claude-vertex/gemini-4-carbon-fast[1m]\n```\n" +
 		"Defaults: `gpt-6.2-astra-ultrafast`, `gpt-6.2-sol-ultrafast`.\n"
 	skillLiterals := func(text string) error {
@@ -142,7 +142,7 @@ func TestProviderFactParsers(t *testing.T) {
 		return nil
 	}
 
-	const missingStatus = `no code span or fenced line is the command "antigravity auth status", optionally after a recognised claude-code-proxy executable`
+	const missingStatus = `no code span or fenced line is the command "gemini auth status", optionally after a recognised claude-code-proxy executable`
 	tests := map[string]struct {
 		text         string
 		check        func(string) error
@@ -250,7 +250,7 @@ func TestProviderFactParsers(t *testing.T) {
 			text: strings.Replace(skillText, `"$HOME/`, `"~/`, 1), check: skillLiterals,
 		},
 		"success: a command on a fenced line after the bare executable": {
-			text: strings.Replace(skillText, "`antigravity auth login`", "the proxy's login", 1) + "```sh\nclaude-code-proxy antigravity auth login\n```\n", check: skillLiterals,
+			text: strings.Replace(skillText, "`ollama auth status`", "the Ollama check", 1) + "```sh\nclaude-code-proxy ollama auth status\n```\n", check: skillLiterals,
 		},
 		"error: a command after the legacy proxy's quoted HOME path": {
 			text:  strings.Replace(skillText, `"$HOME/.claude/claude-model-gateway/bin/`, `"$HOME/.claude/model-gateway/bin/`, 1),
@@ -261,20 +261,20 @@ func TestProviderFactParsers(t *testing.T) {
 			check: skillLiterals, wantErr: missingStatus, wantErrExact: true,
 		},
 		"error: a variable only as plain text behind an escaped code mark": {
-			text:  strings.Replace(skillText, "`CCP_ANTIGRAVITY_CLIENT_SECRET`", "the secret", 1) + "Use \\`CCP_ANTIGRAVITY_CLIENT_SECRET` as literal text.\n",
+			text:  strings.Replace(skillText, "`gpt-6.2-sol-ultrafast`", "the Sol tier", 1) + "Use \\`gpt-6.2-sol-ultrafast` as literal text.\n",
 			check: skillLiterals, wantErr: "escaped code mark",
 		},
-		"error: a suffixed lookalike variable": {
-			text: strings.Replace(skillText, "`CCP_ANTIGRAVITY_CLIENT_ID`", "`CCP_ANTIGRAVITY_CLIENT_ID_OLD`", 1), check: skillLiterals, wantErr: `exactly "CCP_ANTIGRAVITY_CLIENT_ID"`,
+		"error: a suffixed lookalike literal": {
+			text: strings.Replace(skillText, "`gpt-6.2-sol-ultrafast`", "`gpt-6.2-sol-ultrafast-old`", 1), check: skillLiterals, wantErr: `exactly "gpt-6.2-sol-ultrafast"`,
 		},
 		"error: a suffixed lookalike model id": {
 			text: strings.Replace(skillText, "`gemini-4-hydrogen`", "`gemini-4-hydrogen-lite`", 1), check: skillLiterals, wantErr: `exactly "gemini-4-hydrogen" or`,
 		},
 		"error: a command whose last word carries a suffix": {
-			text: strings.Replace(skillText, "`antigravity auth login`", "`antigravity auth login-extra`", 1), check: skillLiterals, wantErr: `the command "antigravity auth login"`,
+			text: strings.Replace(skillText, "`ollama auth status`", "`ollama auth status-extra`", 1), check: skillLiterals, wantErr: `the command "ollama auth status"`,
 		},
 		"error: a command after an unrelated executable": {
-			text: strings.Replace(skillText, "`antigravity auth login`", "`other-proxy antigravity auth login`", 1), check: skillLiterals, wantErr: `the command "antigravity auth login"`,
+			text: strings.Replace(skillText, "`ollama auth status`", "`other-proxy ollama auth status`", 1), check: skillLiterals, wantErr: `the command "ollama auth status"`,
 		},
 	}
 	for name, tt := range tests {
@@ -312,7 +312,7 @@ func hookaTProviderManifest(manifest string) error {
 	if doc.Name != "model-gateway" || doc.Version != "0.57.0" {
 		return fmt.Errorf("not the Go plugin identity: %s %s", doc.Name, doc.Version)
 	}
-	want := strings.Fields("codex openai gpt chatgpt grok kimi cursor muse vertex gemini antigravity ollama orcarouter vllm opencode llama.cpp gguf lm-studio model-picker gateway proxy subscription")
+	want := strings.Fields("codex openai gpt chatgpt grok kimi cursor muse vertex gemini ollama orcarouter vllm opencode llama.cpp gguf lm-studio model-picker gateway proxy subscription")
 	if diff := gocmp.Diff(want, doc.Keywords); diff != "" {
 		return fmt.Errorf("manifest keyword order (-want +got):\n%s", diff)
 	}
@@ -332,13 +332,20 @@ func hookaTProviderGuidance(readme, manifest, skill string) error {
 	}
 	var problems []error
 	for _, entry := range []struct{ name, text string }{{"README", readme}, {"manifest description", doc.Description}, {"skill description", desc}} {
-		for _, label := range []string{"Vertex AI", "Gemini API", "Google AI Ultra plan", "Ollama Cloud", "OrcaRouter", "vLLM"} {
+		for _, label := range []string{"Vertex AI", "Gemini API", "Ollama Cloud", "OrcaRouter", "vLLM"} {
 			if !strings.Contains(entry.text, label) {
 				problems = append(problems, fmt.Errorf("%s does not name %s", entry.name, label))
 			}
 		}
 	}
-	for _, token := range []string{"CCP_VERTEX_LOCATION_OVERRIDES", "CCP_VERTEX_PROJECT", "GOOGLE_APPLICATION_CREDENTIALS", "vertex.project", "gemini.apiKey", "CCP_GEMINI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "CCP_GOOGLE_AI_API_KEY", "googleAi.apiKey", "CCP_ANTIGRAVITY_CLIENT_ID", "CCP_ANTIGRAVITY_CLIENT_SECRET", "claude-gemini/*", "claude-antigravity/*", "gemini-gemini-4-carbon", "claude-ollama/gemma4:31b", "CCP_OLLAMA_API_KEY", "OLLAMA_API_KEY", "ollama.apiKey", "https://ollama.com/settings/keys", "CCP_ORCAROUTER_API_KEY", "ORCAROUTER_API_KEY", "orcarouter.apiKey", "CCP_ORCAROUTER_BASE_URL", "CCP_ORCAROUTER_OAUTH_HOST", "https://www.orcarouter.ai/console/token", "claude-orcarouter/auto", "claude-orcarouter/openai/gpt-5", "CCP_VLLM_BASE_URL", "CCP_VLLM_API_KEY", "CCP_VLLM_ALLOW_HTTP", "VLLM_API_KEY", "vllm.apiKey", "claude-vllm/Qwen/Qwen3-32B", "model_not_in_accessible_catalog", "catalog --refresh", "matches live list"} {
+	// claude-code-proxy removed the Google AI Ultra plan provider, so the texts that decide when the skill
+	// loads must not offer it.
+	for _, entry := range []struct{ name, text string }{{"manifest description", doc.Description}, {"skill description", desc}} {
+		if strings.Contains(entry.text, "Google AI Ultra plan") {
+			problems = append(problems, fmt.Errorf("%s still offers the removed Google AI Ultra plan", entry.name))
+		}
+	}
+	for _, token := range []string{"CCP_VERTEX_LOCATION_OVERRIDES", "CCP_VERTEX_PROJECT", "GOOGLE_APPLICATION_CREDENTIALS", "vertex.project", "gemini.apiKey", "CCP_GEMINI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "CCP_GOOGLE_AI_API_KEY", "googleAi.apiKey", "claude-gemini/*", "gemini-gemini-4-carbon", "claude-ollama/gemma4:31b", "CCP_OLLAMA_API_KEY", "OLLAMA_API_KEY", "ollama.apiKey", "https://ollama.com/settings/keys", "CCP_ORCAROUTER_API_KEY", "ORCAROUTER_API_KEY", "orcarouter.apiKey", "CCP_ORCAROUTER_BASE_URL", "CCP_ORCAROUTER_OAUTH_HOST", "https://www.orcarouter.ai/console/token", "claude-orcarouter/auto", "claude-orcarouter/openai/gpt-5", "CCP_VLLM_BASE_URL", "CCP_VLLM_API_KEY", "CCP_VLLM_ALLOW_HTTP", "VLLM_API_KEY", "vllm.apiKey", "claude-vllm/Qwen/Qwen3-32B", "model_not_in_accessible_catalog", "catalog --refresh", "matches live list"} {
 		if !hookaTWholeProviderToken(skill, token) {
 			problems = append(problems, fmt.Errorf("skill lacks whole token %q", token))
 		}
@@ -349,23 +356,12 @@ func hookaTProviderGuidance(readme, manifest, skill string) error {
 			problems = append(problems, fmt.Errorf("skill lacks disable setting %s=%s", setting, value))
 		}
 	}
-	if !hookaTWarnsBeforePlanLogin(skill) {
-		problems = append(problems, errors.New("warning about Antigravity third-party terms must precede the first sign-in instruction"))
-	}
-	return errors.Join(problems...)
-}
-
-func hookaTWarnsBeforePlanLogin(text string) bool {
-	login := hookaTFirstProviderAction(text, "antigravity auth login")
-	if login < 0 {
-		return false
-	}
-	for paragraph := range strings.SplitSeq(strings.ToLower(text[:login]), "\n\n") {
-		if hookaTWholeProviderToken(paragraph, "terms") && (strings.Contains(paragraph, "third-party") || strings.Contains(paragraph, "third party")) {
-			return true
+	for _, command := range []string{"antigravity auth login", "antigravity auth status"} {
+		if hookaTFirstProviderAction(skill, command) >= 0 {
+			problems = append(problems, fmt.Errorf("skill still tells the reader to run %q, which claude-code-proxy removed", command))
 		}
 	}
-	return false
+	return errors.Join(problems...)
 }
 
 func hookaTWholeProviderToken(text, token string) bool {
@@ -494,10 +490,10 @@ var hookaTCodeSpan = regexp.MustCompile("`([^`]+)`")
 // does not expand its tilde.
 var hookaTProxyExecutables = []string{"claude-code-proxy", `"$HOME/.claude/claude-model-gateway/bin/claude-code-proxy"`, `"~/.claude/claude-model-gateway/bin/claude-code-proxy"`}
 
-// hookaTSkillLiteralProblems reports the Google AI literals a skill does not hold in its code. A
+// hookaTSkillLiteralProblems reports the Gemini and Codex literals a skill does not hold in its code. A
 // variable name or a model id counts only as the whole content of a code span or a whole
-// white-space-delimited token of a fenced block, so a suffixed lookalike does not count; a Google AI
-// model counts by its bare id or by its antigravity/ id. A command counts when the words of a code span
+// white-space-delimited token of a fenced block, so a suffixed lookalike does not count; a Gemini
+// model counts by its bare (Vertex AI) id or by its gemini/ (Gemini API) id. A command counts when the words of a code span
 // or of a fenced line are exactly the command, optionally after one recognised claude-code-proxy
 // executable. A line outside fenced code with a backslash right before a backtick is unsupported: it
 // is reported as an escaped code mark and none of its spans count.
@@ -520,8 +516,6 @@ func hookaTSkillLiteralProblems(text string) []string {
 		whole, codes = append(whole, strings.Fields(block)...), append(codes, strings.Split(block, "\n")...)
 	}
 	for _, literal := range []string{
-		"CCP_ANTIGRAVITY_CLIENT_ID",
-		"CCP_ANTIGRAVITY_CLIENT_SECRET",
 		"claude-gemini-4-carbon-fast[1m]",
 		"claude-vertex/gemini-4-carbon-fast[1m]",
 		"gpt-6.2-astra-ultrafast",
@@ -531,12 +525,12 @@ func hookaTSkillLiteralProblems(text string) []string {
 			problems = append(problems, fmt.Sprintf("no code span or fenced token is exactly %q", literal))
 		}
 	}
-	for _, model := range []string{"gemini-4-hydrogen", "gemini-4-carbon", "gemini-pro-orchestrator-carbon", "gemini-4-neon", "gemini-pro-orchestrator-neon"} {
-		if !slices.Contains(whole, model) && !slices.Contains(whole, "antigravity/"+model) {
-			problems = append(problems, fmt.Sprintf("no code span or fenced token is exactly %q or %q", model, "antigravity/"+model))
+	for _, model := range []string{"gemini-4-hydrogen", "gemini-4-carbon", "gemini-4-neon", "gemini-helium"} {
+		if !slices.Contains(whole, model) && !slices.Contains(whole, "gemini/"+model) {
+			problems = append(problems, fmt.Sprintf("no code span or fenced token is exactly %q or %q", model, "gemini/"+model))
 		}
 	}
-	for _, command := range []string{"antigravity auth login", "antigravity auth status"} {
+	for _, command := range []string{"gemini auth status", "ollama auth status"} {
 		want := strings.Fields(command)
 		if !slices.ContainsFunc(codes, func(code string) bool {
 			words := strings.Fields(code)

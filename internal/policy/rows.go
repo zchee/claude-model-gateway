@@ -20,23 +20,23 @@ import (
 )
 
 const (
-	aliasTemplate      = "claude-{backendId}[1m]"
-	guarded            = "synthetic-413"
-	clientLimit        = 1000000
-	unknownWindow      = 200000
-	maxSafe            = 1<<53 - 1
-	earlyCodex         = "measured 2026-09-05: 920012 accepted; 935012 refused"
-	fastGrok           = "same model as grok-4.7 per claude-code-proxy grok-4.7-fast branch; window from grok-4.7 (models.dev 2026-10-17, Grok CLI README 2026-10-16); not a live probe"
-	museEvidence       = "claude-code-proxy dev 1b2e80b 2026-11-10 docs/providers/muse.md (context 1007997, max output 128000 for every Muse model); not a live probe"
-	vertexCatalog      = "models.dev google-vertex 2026-11-12"
-	vertexNew          = "models.dev google-vertex 2026-11-25"
-	vertexProxy        = "claude-code-proxy dev c31326c 2026-11-12 docs/providers/vertex.md, quoting Google's input limit"
-	vertexCyber        = "Google Cloud model page for gemini-3.8-flash-cyber 2026-12-09"
-	vertexPartners     = "claude-code-proxy dev 1040866 2026-12-16 docs/providers/vertex.md, quoting Google's input limit for the model family"
-	museEmber11        = "claude-code-proxy dev 7355580 2026-12-16 docs/providers/muse.md (context 1007997, max output 128000 for muse-ember-1.1); not a live probe"
-	antigravityCatalog = "Google's model list as claude-code-proxy dev 33d6cad 2026-12-03 docs/providers/antigravity.md quotes it"
-	antigravityNeon    = "Google's Antigravity documentation (\"up to 512K\" for Gemini 4 Neon, read as 512000) as claude-code-proxy dev 33d6cad 2026-12-03 docs/providers/antigravity.md quotes it, below the 1048576 of Google's model list"
-	geminiCatalog      = "models.dev google 2026-12-03"
+	aliasTemplate  = "claude-{backendId}[1m]"
+	guarded        = "synthetic-413"
+	clientLimit    = 1000000
+	unknownWindow  = 200000
+	maxSafe        = 1<<53 - 1
+	earlyCodex     = "measured 2026-09-05: 920012 accepted; 935012 refused"
+	fastGrok       = "same model as grok-4.7 per claude-code-proxy grok-4.7-fast branch; window from grok-4.7 (models.dev 2026-10-17, Grok CLI README 2026-10-16); not a live probe"
+	museEvidence   = "claude-code-proxy dev 1b2e80b 2026-11-10 docs/providers/muse.md (context 1007997, max output 128000 for every Muse model); not a live probe"
+	vertexCatalog  = "models.dev google-vertex 2026-11-12"
+	vertexNew      = "models.dev google-vertex 2026-11-25"
+	vertexProxy    = "claude-code-proxy dev c31326c 2026-11-12 docs/providers/vertex.md, quoting Google's input limit"
+	vertexCyber    = "Google Cloud model page for gemini-3.8-flash-cyber 2026-12-09"
+	vertexPartners = "claude-code-proxy dev 1040866 2026-12-16 docs/providers/vertex.md, quoting Google's input limit for the model family"
+	museEmber11    = "claude-code-proxy dev 7355580 2026-12-16 docs/providers/muse.md (context 1007997, max output 128000 for muse-ember-1.1); not a live probe"
+	geminiCatalog  = "models.dev google 2026-12-03"
+	geminiHelium   = "Google's Gemini API model page for gemini-helium 2026-12-21 (context window 1048576, one limit for input and output) and models.dev google 2026-12-21"
+	vertexHelium   = "Google's Gemini API model page for gemini-helium 2026-12-21 (context window 1048576, one limit for input and output); the Vertex AI model page was not read, a Google Search summary of it gave the same window"
 )
 
 func measured(backend, transport, id string, window, advertised int64, evidence string) Model {
@@ -125,14 +125,12 @@ var modelRows = [...]Model{
 	vertex("vertex/openai/gpt-6.2-astra", 922000, vertexPartners),
 	vertex("vertex/openai/gpt-6.2-sol", 922000, vertexPartners),
 	vertex("vertex/meta/muse-ember-1.1", 1048576, vertexPartners),
-	proxyMeasured("antigravity", "antigravity/gemini-4-hydrogen", 1048576, antigravityCatalog),
-	proxyMeasured("antigravity", "antigravity/gemini-4-carbon", 1048576, antigravityCatalog),
-	proxyMeasured("antigravity", "antigravity/gemini-pro-orchestrator-carbon", 1048576, antigravityCatalog),
-	proxyMeasured("antigravity", "antigravity/gemini-4-neon", 512000, antigravityNeon),
-	proxyMeasured("antigravity", "antigravity/gemini-pro-orchestrator-neon", 512000, antigravityNeon),
+	vertex("gemini-helium", 1048576, vertexHelium),
+	vertex("vertex/gemini-helium", 1048576, vertexHelium),
 	proxyMeasured("gemini", "gemini/gemini-4-carbon", 1048576, geminiCatalog),
 	proxyMeasured("gemini", "gemini/gemini-4-hydrogen", 1048576, geminiCatalog),
 	proxyMeasured("gemini", "gemini/gemini-4-neon", 1048576, geminiCatalog),
+	proxyMeasured("gemini", "gemini/gemini-helium", 1048576, geminiHelium),
 	{Backend: "anthropic", BackendID: "anthropic", Measurement: "upstream-managed native Anthropic passthrough", PickerAlias: "claude-anthropic", Sentry: "none"},
 }
 

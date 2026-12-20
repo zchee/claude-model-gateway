@@ -30,14 +30,13 @@ import (
 
 var (
 	errUsage           = errors.New("usage: models [<provider>] [--provider <provider>]")
-	errInvalidProvider = errors.New("invalid provider: expected a provider name such as anthropic, codex, grok, vertex, gemini, antigravity, ollama, orcarouter, or vllm")
+	errInvalidProvider = errors.New("invalid provider: expected a provider name such as anthropic, codex, grok, vertex, gemini, ollama, orcarouter, or vllm")
 )
 
 var defaultResolver = policy.NewResolver(policy.ResolverInputs{})
 
 var knownProviders = []string{
 	"anthropic",
-	"antigravity",
 	"codex",
 	"cursor",
 	"gemini",
@@ -223,8 +222,6 @@ func providerFromLabel(label string) (string, bool) {
 	switch label {
 	case "", "Proxy":
 		return "", false
-	case "Google AI Ultra plan":
-		return "antigravity", true
 	case "Gemini API":
 		return "gemini", true
 	case "LM Studio":

@@ -32,11 +32,6 @@ func TestProviderStatusOutput(t *testing.T) {
 	const invalid = "NOT CONFIGURED ("
 	const missing = "MISSING ("
 	tests := map[string]struct{ vectors []doctorStatusCase }{
-		"success: plan status uses oauth": {[]doctorStatusCase{
-			{provider: "antigravity", status: "authenticated"},
-			{provider: "antigravity", exit: 1, status: missing, need: []string{"Google AI Ultra plan", "antigravity auth login"}},
-		}},
-		"error: plan exit two never means missing key": {},
 		"error: api missing key is reported from stdout only": {[]doctorStatusCase{
 			{provider: "gemini", exit: 2, stdout: "API version: v1beta\n" + doctorKeyMissingLine + "\nFixture summary", status: missing, need: []string{"Gemini API", "CCP_GEMINI_API_KEY"}},
 			{provider: "gemini", exit: 2, stderr: doctorKeyMissingLine, status: invalid},
@@ -44,7 +39,7 @@ func TestProviderStatusOutput(t *testing.T) {
 			{provider: "gemini", exit: 2, stdout: doctorKeyMissingLine + " suffix", status: invalid},
 			{provider: "gemini", exit: 2, status: invalid},
 			{provider: "gemini", exit: 2, stdout: "Invalid Gemini API setting CCP_GEMINI_API_VERSION: must be v1 or v1beta\n", status: invalid},
-			{provider: "gemini", exit: 2, stdout: "Invalid Gemini API setting CCP_GEMINI_BASE_URL: Cloud Code PA belongs to the antigravity provider; use antigravity.baseUrl or CCP_ANTIGRAVITY_BASE_URL for that provider\n", status: invalid},
+			{provider: "gemini", exit: 2, stdout: "Invalid Gemini API setting CCP_GEMINI_BASE_URL: Cloud Code PA is not a Gemini API endpoint; use the Gemini API or a relay that speaks it\n", status: invalid},
 		}},
 		"error: ollama is not signed out when disabled": {[]doctorStatusCase{
 			{provider: "ollama", exit: 2, stdout: doctorKeyMissingLine + "\n", status: missing, need: []string{"Ollama Cloud", "CCP_OLLAMA_API_KEY"}},
@@ -61,15 +56,6 @@ func TestProviderStatusOutput(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			for _, v := range tt.vectors {
 				checkDoctorStatus(t, v)
-			}
-			if len(tt.vectors) != 0 {
-				return
-			}
-			for _, stdout := range []string{"", "stored sign-in uses another client", doctorKeyMissingLine + "\n"} {
-				checkDoctorStatus(t, doctorStatusCase{
-					provider: "antigravity", exit: 2, stdout: stdout, status: invalid,
-					need: []string{"Google AI Ultra plan", "antigravity auth login", "antigravity auth status", "CCP_ANTIGRAVITY_CLIENT_ID", "CCP_ANTIGRAVITY_CLIENT_SECRET", "CCP_ANTIGRAVITY_BASE_URL", "CCP_ANTIGRAVITY_USER_AGENT", "antigravity section"}, reject: []string{"Vertex", "gcloud", "google-ai", "GOOGLE_AI"},
-				})
 			}
 		})
 	}
@@ -125,7 +111,7 @@ func doctorStatusBoundaries(provider string) []doctorStatusCase {
 
 func checkDoctorStatus(t *testing.T, v doctorStatusCase) {
 	t.Helper()
-	model := map[string]string{"gemini": "gemini/gemini-4-carbon", "ollama": "ollama/gemma4:31b", "orcarouter": "orcarouter/auto", "antigravity": "antigravity/gemini-4-carbon", "vertex": "gemini-4-argon", "kimi": "kimi-k3", "google-ai": "google-ai/gemini-4-carbon"}[v.provider]
+	model := map[string]string{"gemini": "gemini/gemini-4-carbon", "ollama": "ollama/gemma4:31b", "orcarouter": "orcarouter/auto", "vertex": "gemini-4-argon", "kimi": "kimi-k3", "google-ai": "google-ai/gemini-4-carbon"}[v.provider]
 	listing := fmt.Sprintf(`{"data":[{"id":"%s","display_name":"%s (%s)"}]}`, model, model, v.provider)
 	f := docCliTNewFixture(t, docCliTOptions{proxyModelsBody: listing, missingClaudeBin: true})
 	if v.provider == "vertex" {
