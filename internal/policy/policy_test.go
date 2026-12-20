@@ -170,12 +170,16 @@ func TestNonGemini4FastAndUltrafastDefaults(t *testing.T) {
 	t.Run("suffixed gpt-6.2 and gpt-6.3 models resolve to Codex default", func(t *testing.T) {
 		r := policy.Resolver{}
 		tests := map[string]struct{ id, base string }{
-			"success: gpt-6.2-astra-ultrafast":       {"gpt-6.2-astra-ultrafast", "gpt-6.2-astra"},
-			"success: gpt-6.2-sol-ultrafast":         {"gpt-6.2-sol-ultrafast", "gpt-6.2-sol"},
-			"success: gpt-6.3-astra":                 {"gpt-6.3-astra", "gpt-6.3-astra"},
-			"success: gpt-6.3-astra-fast":            {"gpt-6.3-astra-fast", "gpt-6.3-astra"},
-			"success: gpt-6.3-astra-persistent":      {"gpt-6.3-astra-persistent", "gpt-6.3-astra"},
-			"success: gpt-6.3-astra-fast-persistent": {"gpt-6.3-astra-fast-persistent", "gpt-6.3-astra"},
+			"success: gpt-6.2-astra-ultrafast":                {"gpt-6.2-astra-ultrafast", "gpt-6.2-astra"},
+			"success: gpt-6.2-sol-ultrafast":                  {"gpt-6.2-sol-ultrafast", "gpt-6.2-sol"},
+			"success: gpt-6.3-astra":                          {"gpt-6.3-astra", "gpt-6.3-astra"},
+			"success: gpt-6.3-astra-fast":                     {"gpt-6.3-astra-fast", "gpt-6.3-astra"},
+			"success: gpt-6.3-astra-persistent":               {"gpt-6.3-astra-persistent", "gpt-6.3-astra"},
+			"success: gpt-6.3-astra-fast-persistent":          {"gpt-6.3-astra-fast-persistent", "gpt-6.3-astra"},
+			"success: gpt-6-sol-daybreak":                     {"gpt-6-sol-daybreak", "gpt-6-sol"},
+			"success: gpt-6-sol-fast-daybreak":                {"gpt-6-sol-fast-daybreak", "gpt-6-sol"},
+			"success: gpt-6.2-sol-ultrafast-daybreak":         {"gpt-6.2-sol-ultrafast-daybreak", "gpt-6.2-sol"},
+			"success: gpt-6.3-astra-fast-persistent-daybreak": {"gpt-6.3-astra-fast-persistent-daybreak", "gpt-6.3-astra"},
 		}
 		for name, tt := range tests {
 			t.Run(name, func(t *testing.T) {
@@ -200,12 +204,16 @@ func TestNonGemini4FastAndUltrafastDefaults(t *testing.T) {
 		}
 	})
 
-	t.Run("a persistent suffix is cut once, before the tier, and only from Codex names", func(t *testing.T) {
-		r := listedResolver(proxymodels.Route{ID: "kimi-k3-persistent", Provider: "kimi"})
+	t.Run("daybreak and persistent suffixes are cut once, outermost first, and only from Codex names", func(t *testing.T) {
+		r := listedResolver(proxymodels.Route{ID: "kimi-k3-persistent", Provider: "kimi"}, proxymodels.Route{ID: "kimi-k3-daybreak", Provider: "kimi"})
 		tests := map[string]struct{ id, key string }{
-			"success: a tier written after -persistent is no proxy name and keeps it": {"gpt-6.3-astra-persistent-fast", "gpt-6.3-astra-persistent"},
-			"success: a repeated -persistent loses only the last one":                 {"gpt-6.3-astra-persistent-persistent", "gpt-6.3-astra-persistent"},
-			"success: another provider's -persistent name is a model of its own":      {"kimi-k3-persistent", "kimi-k3-persistent"},
+			"success: -daybreak written before -persistent is no proxy name and keeps it": {"gpt-6.3-astra-daybreak-persistent", "gpt-6.3-astra-daybreak"},
+			"success: a tier written after -daybreak is no proxy name and keeps it":       {"gpt-6-sol-daybreak-fast", "gpt-6-sol-daybreak"},
+			"success: a repeated -daybreak loses only the last one":                       {"gpt-6-sol-daybreak-daybreak", "gpt-6-sol-daybreak"},
+			"success: another provider's -daybreak name is a model of its own":            {"kimi-k3-daybreak", "kimi-k3-daybreak"},
+			"success: a tier written after -persistent is no proxy name and keeps it":     {"gpt-6.3-astra-persistent-fast", "gpt-6.3-astra-persistent"},
+			"success: a repeated -persistent loses only the last one":                     {"gpt-6.3-astra-persistent-persistent", "gpt-6.3-astra-persistent"},
+			"success: another provider's -persistent name is a model of its own":          {"kimi-k3-persistent", "kimi-k3-persistent"},
 		}
 		for name, tt := range tests {
 			t.Run(name, func(t *testing.T) {
