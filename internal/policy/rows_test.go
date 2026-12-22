@@ -106,6 +106,8 @@ func expectedRows() []policy.Model {
 	vertex(1048576, 1000000, "vertex/meta/", "muse-ember-1.1")
 	source = "Google's Gemini API model page for gemini-helium 2026-12-21 (context window 1048576, one limit for input and output); the Vertex AI model page was not read, a Google Search summary of it gave the same window"
 	gemini("gemini-helium")
+	source = "models.dev google-vertex 2026-12-22"
+	vertex(1000000, 1000000, "vertex/anthropic/", "claude-opus-5-6 claude-sonnet-5-6")
 	proxy := func(backend string, window int64, ids string) {
 		for id := range strings.FieldsSeq(ids) {
 			add(backend, "proxy", backend+"/"+id, window, min(window, 1000000), fmt.Sprintf("%s (context %d); not a live probe", source, window))

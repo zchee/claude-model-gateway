@@ -370,8 +370,8 @@ func TestVertexFlashCyber(t *testing.T) {
 					bare = append(bare, row.BackendID)
 				}
 			}
-			if len(got) != 57 || len(bare) != 13 {
-				t.Errorf("Vertex registrations: %d total and %d bare %q; want 57 and 13", len(got), len(bare), bare)
+			if len(got) != 59 || len(bare) != 13 {
+				t.Errorf("Vertex registrations: %d total and %d bare %q; want 59 and 13", len(got), len(bare), bare)
 			}
 			r := policy.Resolver{}
 			for _, id := range []string{cyber, "vertex/" + cyber} {
