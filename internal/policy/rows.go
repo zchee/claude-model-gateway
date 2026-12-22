@@ -34,6 +34,7 @@ const (
 	vertexCyber    = "Google Cloud model page for gemini-3.8-flash-cyber 2026-12-09"
 	vertexPartners = "claude-code-proxy dev 1040866 2026-12-16 docs/providers/vertex.md, quoting Google's input limit for the model family"
 	museEmber11    = "claude-code-proxy dev 7355580 2026-12-16 docs/providers/muse.md (context 1007997, max output 128000 for muse-ember-1.1); not a live probe"
+	vertexClaude56 = "models.dev google-vertex 2026-12-22"
 	geminiCatalog  = "models.dev google 2026-12-03"
 	geminiHelium   = "Google's Gemini API model page for gemini-helium 2026-12-21 (context window 1048576, one limit for input and output) and models.dev google 2026-12-21"
 	vertexHelium   = "Google's Gemini API model page for gemini-helium 2026-12-21 (context window 1048576, one limit for input and output); the Vertex AI model page was not read, a Google Search summary of it gave the same window"
@@ -127,6 +128,8 @@ var modelRows = [...]Model{
 	vertex("vertex/meta/muse-ember-1.1", 1048576, vertexPartners),
 	vertex("gemini-helium", 1048576, vertexHelium),
 	vertex("vertex/gemini-helium", 1048576, vertexHelium),
+	vertex("vertex/anthropic/claude-opus-5-6", 1000000, vertexClaude56),
+	vertex("vertex/anthropic/claude-sonnet-5-6", 1000000, vertexClaude56),
 	proxyMeasured("gemini", "gemini/gemini-4-carbon", 1048576, geminiCatalog),
 	proxyMeasured("gemini", "gemini/gemini-4-hydrogen", 1048576, geminiCatalog),
 	proxyMeasured("gemini", "gemini/gemini-4-neon", 1048576, geminiCatalog),
