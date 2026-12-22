@@ -472,8 +472,12 @@ Clearing: this removes the Codex compaction maximum set above:
     `gpt-daybreak-blue-latest` id with HTTP 400. A newer proxy asks for the program when a Codex id ends in
     `-daybreak`, the last suffix after `-fast`, `-ultrafast` and `-persistent` (for example
     `gpt-6-sol-daybreak` or `gpt-6-sol-fast-daybreak`). It lists and accepts such an id only for a model
-    whose entry in the Codex CLI's model cache (`$CODEX_HOME/models_cache.json`) offers `daybreak_blue`, and
-    answers HTTP 400 to a `-daybreak` request whose final model does not, instead of running it without the
+    whose entry in the Codex CLI's model cache (`$CODEX_HOME/models_cache.json`) offers `daybreak_blue` and
+    does not give `daybreak_availability` as `enrollment_required` or `unavailable_for_model`. It answers
+    HTTP 400 to a `-daybreak` request whose final model does not offer the program, instead of running it
+    without. Auto Mode classifier requests from a `-daybreak` session keep the suffix when the proxy reroutes
+    them to a Codex model (`gpt-6-luna-daybreak` by default), so they get the same HTTP 400 when that model
+    does not offer it. The one exception is Claude Code's WebSearch tool, whose requests run without the
     program. A `-daybreak` id is the same model as its base and shares its window and compaction state. A pin
     or agent definition that names `gpt-daybreak-blue-latest` needs a `-daybreak` id that the account's cache
     offers.
@@ -502,7 +506,8 @@ Clearing: this removes the Codex compaction maximum set above:
 - **Grok**, through the gateway's own Grok backend, which uses the Grok CLI's sign-in, and through any Grok rows
   the proxy lists.
 - **Other providers the installed proxy lists** include Kimi, Cursor, Muse, OpenCode Go, local llama-server
-  and LM Studio. `setup` can replace a dev build installed as a regular file with a release that lacks the
+  and LM Studio. Kimi rows are unmeasured 200k rows, K3.2 Flash (`claude-kimi-k3.2-flash`) included: Kimi
+  documents a 1M context for it, but the account's Kimi Code plan decides the size. `setup` can replace a dev build installed as a regular file with a release that lacks the
   provider, removing its rows; it keeps one that reports the release's numeric version. An accepted symlink
   keeps your dev build under your control. An unchanged version is picked up only when the proxy next starts;
   `ensure` can hand off the old process when the version changes. A concurrent replacement just after start
@@ -516,6 +521,10 @@ Clearing: this removes the Codex compaction maximum set above:
   that are neither listed nor in gateway policy are not proxy routes. The registered Gemini rows have a
   1,048,576-token backend window, capped at 1,000,000 in the picker. Other measured Vertex models use their
   own windows; other listed rows are unmeasured 200k rows with no synthetic-413 sentry.
+  - **Claude Opus 5.6 and Sonnet 5.6** (`claude-vertex/anthropic/claude-opus-5-6[1m]` and
+    `claude-vertex/anthropic/claude-sonnet-5-6[1m]`) are served only in `global` and the `us` and `eu`
+    multi-regions and accept adaptive thinking only. The proxy passes the `thinking` setting on unchanged, so a
+    request with a fixed thinking budget gets Google's HTTP 400.
   - **Priority PayGo**: the proxy lists `-fast` for Gemini Helium, Gemini 4 Argon, Carbon, Hydrogen and Neon
     and Gemini 3.8 Flash Cyber. For Carbon, the picker displays `claude-gemini-4-carbon-fast[1m]` when both
     spellings are listed; `claude-vertex/gemini-4-carbon-fast[1m]` still routes when typed. The gateway
