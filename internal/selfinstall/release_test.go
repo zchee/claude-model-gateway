@@ -37,7 +37,7 @@ func TestInstallReleaseRequired(t *testing.T) {
 			// Catches a check that refuses an ordinary release.
 			"success: release": {version: "1.2.3", valid: true},
 			// Catches a check that refuses a zero major version.
-			"success: first Go release": {version: "0.57.0", valid: true},
+			"success: first Go release": {version: "0.1.0", valid: true},
 			// Catches a check that takes every 0.0.0 for a development build.
 			"success: zero release": {version: "0.0.0", valid: true},
 			// Catches a check that allows one digit per component.

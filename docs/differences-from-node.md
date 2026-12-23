@@ -1,6 +1,6 @@
 # Behavioral Differences from the Node Plugin
 
-This document records the deliberate behavioral differences between the Go `model-gateway` implementation (`v0.57.0`) and the pinned Node.js plugin baseline (`eigenwise-toolshed` commit `a8501f251755`, `plugins/model-gateway` `v0.56.3`), along with the Go replacement test suites that verify each change.
+This document records the deliberate behavioral differences between the Go `model-gateway` implementation (`v0.1.0`) and the pinned Node.js plugin baseline (`eigenwise-toolshed` commit `a8501f251755`, `plugins/model-gateway` `v0.56.3`), along with the Go replacement test suites that verify each change.
 
 ## Additional Architecture and Platform Differences
 

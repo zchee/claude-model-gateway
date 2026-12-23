@@ -60,10 +60,10 @@ type `command` and no `args` member.
 ## First-time setup
 
 1. For a fresh Go installation, build at the root of a local checkout of `github.com/zchee/claude-model-gateway`.
-   Set the build version to the plugin manifest's version (`0.57.0`); setup refuses a plain development build.
+   Set the build version to the plugin manifest's version (`0.1.0`); setup refuses a plain development build.
 
    ```sh
-   go build -ldflags='-X github.com/zchee/claude-model-gateway/internal/cli/version.releaseVersion=0.57.0' -o ./claude-model-gateway . &&
+   go build -ldflags='-X github.com/zchee/claude-model-gateway/internal/cli/version.releaseVersion=0.1.0' -o ./claude-model-gateway . &&
      GATEWAY_BIN="$PWD/claude-model-gateway"
    ```
 
