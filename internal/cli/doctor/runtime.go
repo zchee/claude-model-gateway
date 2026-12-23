@@ -38,6 +38,7 @@ import (
 	"time"
 	"unicode/utf16"
 
+	"github.com/zchee/claude-model-gateway/internal/anthropiccatalog"
 	"github.com/zchee/claude-model-gateway/internal/cli/cmdctx"
 	"github.com/zchee/claude-model-gateway/internal/config"
 	"github.com/zchee/claude-model-gateway/internal/grok"
@@ -776,6 +777,7 @@ func reportLiveShimModelPolicy(
 			liveOrder = append(liveOrder, id)
 		}
 	}
+	native := nativeListingIDs(call.Paths, stateDir, pinInputs, policyResolver)
 	var missing, extra []string
 	for _, id := range expectedOrder {
 		if !liveSet[id] {
@@ -783,7 +785,7 @@ func reportLiveShimModelPolicy(
 		}
 	}
 	for _, id := range liveOrder {
-		if !expectedSet[id] {
+		if !expectedSet[id] && !native[id] {
 			extra = append(extra, id)
 		}
 	}
@@ -798,6 +800,40 @@ func reportLiveShimModelPolicy(
 	}
 	errf("model-gateway: FAIL: live shim model ids differ from policy; missing: %s; extra: %s. Restart the shim through the normal ensure/setup path, then restart Claude Code sessions so the picker re-discovers.", missingCSV, extraCSV)
 	return true
+}
+
+// nativeListingIDs returns the IDs of the rows the worker lists besides the gateway's own: the saved Anthropic catalog
+// and the older models Claude Code still offers. The installed policy does not name them. It composes them as the
+// worker does and does not ask the resolver, which takes every unknown claude- ID for native: a gateway row that lost
+// its route would then go unreported.
+func nativeListingIDs(resolver paths.Resolver, stateDir string, pinInputs pins.Inputs, policyResolver policy.Resolver) map[string]bool {
+	member := func(doc jsonx.WireValue, name string) jsontext.Value {
+		if rows, ok := wireMember(doc, name); ok && rows.Kind == '[' {
+			if raw, err := jsonx.EncodeWire(rows); err == nil {
+				return raw
+			}
+		}
+		return jsontext.Value("[]")
+	}
+	catalog, _ := jsonx.DecodeWire(anthropiccatalog.Read(filepath.Join(stateDir, "anthropic-models.json")).Object)
+	var global jsonx.WireValue
+	if path, err := resolver.GlobalConfigPath(); err == nil {
+		_, global, _ = readWireJSON(path, maxStateBytes)
+	}
+	current := map[string]string{}
+	for family, pin := range pinInputs.Effective() {
+		current[family] = pin.Value
+	}
+	rows := anthropiccatalog.WithCached(jsontext.Value("[]"), member(catalog, "data"), policyResolver)
+	listed, _ := jsonx.DecodeWire(anthropiccatalog.WithPrevious(rows, member(global, "additionalModelOptionsCache"), current))
+	ids := make(map[string]bool, len(listed.Elements))
+	for _, row := range listed.Elements {
+		value, _ := wireMember(row, "id")
+		if id, ok := wireString(value); ok {
+			ids[id] = true
+		}
+	}
+	return ids
 }
 
 func reportModelWindowPolicy(

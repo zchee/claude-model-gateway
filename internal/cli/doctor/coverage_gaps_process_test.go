@@ -355,6 +355,60 @@ func TestDoctorVertexWindowsAndGeminiFast(t *testing.T) {
 		"gemini-4-carbon-fast | claude-gemini-4-carbon-fast[1m] | 1048576 | 1000000 | 1000000 | unverified (native engine headroom) | synthetic-413 | 1008576 (derived) | 2026-11-12"))
 }
 
+// TestDoctorNativeRowsAreNotPolicyDifferences checks that the native rows the worker adds to its listing do not fail the
+// comparison with the installed policy, and that an unknown row still does.
+func TestDoctorNativeRowsAreNotPolicyDifferences(t *testing.T) {
+	const (
+		listing = `{"object":"list","data":[{"id":"claude-opus-4-8[1m]","display_name":"Opus 4.8 (previous)"},{"id":"claude-sonnet-5-5"},{"id":"claude-haiku-5-5"},{"id":"claude-gpt-6-astra[1m]"}%s]}`
+		saved   = `{"data":[{"id":"claude-sonnet-5-5","display_name":"Claude Sonnet 5.5"},{"id":"claude-haiku-5-5","display_name":"Claude Haiku 5.5"}],"updatedAt":1}`
+		older   = `{"additionalModelOptionsCache":[{"value":"claude-opus-4-8[1m]","label":"Opus 4.8"}]}`
+		pass    = "live shim model ids: PASS (match the installed policy)"
+		failure = "model-gateway: FAIL: live shim model ids differ from policy; missing: none; extra: %s. Restart the shim through the normal ensure/setup path, then restart Claude Code sessions so the picker re-discovers."
+	)
+	tests := map[string]struct {
+		extraRow string
+		noNative bool
+		wantCode int
+		wantLog  []string
+		wantErr  []string
+	}{
+		"success: saved and previous native rows match": {wantLog: []string{pass}},
+		// The resolver takes this unknown ID for native too, so trusting it would hide the row.
+		"error: an unknown row beside native rows is still reported": {
+			extraRow: `,{"id":"claude-legacy/unrouted[1m]"}`, wantCode: 1,
+			wantErr: []string{fmt.Sprintf(failure, "claude-legacy/unrouted[1m]")},
+		},
+		"error: rows no native source holds are reported": {
+			noNative: true, wantCode: 1,
+			wantErr: []string{fmt.Sprintf(failure, "claude-opus-4-8[1m], claude-sonnet-5-5, claude-haiku-5-5")},
+		},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			f := docCliTNewFixture(t, docCliTOptions{
+				listingModelsStatus: http.StatusOK,
+				listingModelsBody:   fmt.Sprintf(listing, tt.extraRow),
+			})
+			docCliTWriteFile(t, f.localSettingsPath(), docCliTSettingsJSON(f.defaultURL()), 0o600)
+			call := f.call()
+			if !tt.noNative {
+				global, err := call.Paths.GlobalConfigPath()
+				if err != nil {
+					t.Fatal(err)
+				}
+				docCliTWriteFile(t, global, older, 0o600)
+				docCliTWriteFile(t, filepath.Join(f.stateDir, "anthropic-models.json"), saved, 0o600)
+			}
+			code, ok := docCliTRun(t, t.Context(), call)
+			if !ok {
+				return
+			}
+			docLstTAssert(t, docLstTResult{code: code, log: f.log.String(), errs: f.errs.String()},
+				docLstTExpect{code: tt.wantCode}.with(docLstTLog, tt.wantLog...).with(docLstTErr, tt.wantErr...))
+		})
+	}
+}
+
 func TestDoctorPreMigrationLegacyShim(t *testing.T) {
 	const (
 		legacyProxyBody   = `{"object":"list","data":[{"id":"google-ai/gemini-4-carbon","display_name":"google-ai/gemini-4-carbon (google-ai)"}]}`
