@@ -345,7 +345,7 @@ func TestRunModelsCompletion(t *testing.T) {
 		},
 		"success: dash prefix completes flags": {
 			args:           []string{"models", "--"},
-			wantCandidates: []string{"--provider\tFilter models by provider", "--json\tRoute log output to stderr"},
+			wantCandidates: []string{"--provider\tFilter models by provider", "--json\tRoute log output to stderr", "--all\tInclude providers that are not signed in"},
 		},
 		"success: provider flag value completes providers": {
 			args:           []string{"models", "--provider", "v"},
@@ -701,8 +701,9 @@ const sourceUsage = `usage: <program> <command>
   ensure [--quiet] maintain installed wiring and start unless intentionally stopped
   recover          restore readiness without settings, pin or cache maintenance
   status           show what's running
-  models [<provider> | --provider <provider>]
-                   show the model list the shim advertises to Claude Code, optionally filtered
+  models [<provider> | --provider <provider>] [--all]
+                   show the model list the shim advertises to Claude Code, optionally filtered;
+                   providers without a sign-in are left out unless --all is given
   catalog [--json] [--refresh] print the sidequest-readable model catalog (<catalog>);
                    --refresh exits non-zero and says why on stderr when it could not write a
                    fresh one, and prints the retained catalog unchanged
