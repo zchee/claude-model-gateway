@@ -76,7 +76,7 @@ func TestPluginAssets(t *testing.T) {
 		"success: plugin manifest members other than the description and keywords": {
 			check: func(t *testing.T, root string) {
 				const name = "plugin/.claude-plugin/plugin.json"
-				pinned := []hookaTMember{{Name: `"name"`, Value: `"model-gateway"`}, {Name: `"version"`, Value: `"0.57.0"`}}
+				pinned := []hookaTMember{{Name: `"name"`, Value: `"model-gateway"`}, {Name: `"version"`, Value: `"0.1.0"`}}
 				for _, problem := range hookaTManifestProblems(hookaTAsset(t, root, name), pinned, `"description"`, `"keywords"`) {
 					t.Errorf("%s: %s", name, problem)
 				}

@@ -342,12 +342,12 @@ func TestColdInstallPath(t *testing.T) {
 		t.Fatalf("cold session-start.sh output mismatch (-want +got):\n%s", diff)
 	}
 
-	// Step 2: Build real model-gateway binary with release version 0.57.0 and prepare fake release + proxy.
+	// Step 2: Build real model-gateway binary with release version 0.1.0 and prepare fake release + proxy.
 	builtBin := filepath.Join(root, "bin", "model-gateway")
 	buildCmd := exec.CommandContext(
 		t.Context(),
 		"go", "build",
-		"-ldflags", "-X github.com/zchee/claude-model-gateway/internal/cli/version.releaseVersion=0.57.0",
+		"-ldflags", "-X github.com/zchee/claude-model-gateway/internal/cli/version.releaseVersion=0.1.0",
 		"-o", builtBin,
 		filepath.Join("..", ".."),
 	)
@@ -403,7 +403,7 @@ func TestColdInstallPath(t *testing.T) {
 		Lookup:     lookup,
 		Environ:    func() []string { return slices.Clone(envList) },
 		Executable: func() (string, error) { return builtBin, nil },
-		Version:    func() string { return "0.57.0" },
+		Version:    func() string { return "0.1.0" },
 		Cwd:        func() (string, error) { return project, nil },
 		Stdin:      strings.NewReader(""),
 		ReadInput:  func(context.Context) ([]byte, error) { return nil, errors.New("setup reads no input") },
@@ -422,7 +422,7 @@ func TestColdInstallPath(t *testing.T) {
 			ProxyBinary:    paths.ProxyBinary(stateDir),
 			Executable:     stableBin,
 			StableCommand:  stableBin,
-			Version:        "0.57.0",
+			Version:        "0.1.0",
 			Environ:        slices.Clone(envList),
 			DrainTimeoutMS: config.DrainTimeout.Get(call.Lookup),
 			Authority: ownership.Authority{

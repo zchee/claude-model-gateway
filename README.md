@@ -12,10 +12,10 @@
 
 If you already use the Node plugin, keep using it; [migration is unavailable](#migrating-from-the-node-plugin).
 
-For a fresh Go installation, build at the root of a local checkout of `github.com/zchee/claude-model-gateway`. Set the build version to the plugin manifest's version (`0.57.0`); setup refuses a plain development build.
+For a fresh Go installation, build at the root of a local checkout of `github.com/zchee/claude-model-gateway`. Set the build version to the plugin manifest's version (`0.1.0`); setup refuses a plain development build.
 
 ```sh
-go build -ldflags='-X github.com/zchee/claude-model-gateway/internal/cli/version.releaseVersion=0.57.0' -o ./claude-model-gateway . &&
+go build -ldflags='-X github.com/zchee/claude-model-gateway/internal/cli/version.releaseVersion=0.1.0' -o ./claude-model-gateway . &&
   GATEWAY_BIN="$PWD/claude-model-gateway"
 ```
 
@@ -51,7 +51,7 @@ Restart Claude Code after wiring so `/model` refreshes with the advertised gatew
 
 ## Claude Code Plugin
 
-The repository ships a Claude Code plugin marketplace (`.claude-plugin/marketplace.json`) exporting `model-gateway` (`model-gateway@claude-model-gateway`, version `0.57.0`, under `plugin/`):
+The repository ships a Claude Code plugin marketplace (`.claude-plugin/marketplace.json`) exporting `model-gateway` (`model-gateway@claude-model-gateway`, version `0.1.0`, under `plugin/`):
 
 - `plugin/hooks/hooks.json` & `plugin/hooks/session-start.sh`: runs `model-gateway hook session-start` on `SessionStart` when `HOME` is a clean absolute path and the wrapper finds a regular executable at the expected path. Otherwise its JSON notice says `Model Gateway binary is missing. Build claude-model-gateway from a local checkout as the README section Installation and Quick Start shows, then run its setup command through the full path of the binary you built.`
 - `plugin/skills/model-gateway/SKILL.md`: operator guidance for setup, sign-in, model routing, and troubleshooting.
@@ -117,4 +117,4 @@ Shadow serving is not available in this version. Shadow mode refuses `serve-shim
 ## Further Documentation
 
 - [Environment variables](docs/env.md) — supported environment overrides, precedence, and parsing rules.
-- [Behavioral differences from the Node plugin](docs/differences-from-node.md) — deliberate divergences between the Go port (`v0.57.0`) and the pinned Node plugin (`v0.56.3`), together with their replacement test coverage.
+- [Behavioral differences from the Node plugin](docs/differences-from-node.md) — deliberate divergences between the Go port (`v0.1.0`) and the pinned Node plugin (`v0.56.3`), together with their replacement test coverage.

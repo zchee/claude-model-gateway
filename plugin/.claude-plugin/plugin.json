@@ -1,6 +1,6 @@
 {
   "name": "model-gateway",
-  "version": "0.57.0",
+  "version": "0.1.0",
   "description": "Use a local model gateway with Claude Code. It sends claude-code-proxy models (Codex, Vertex AI, Gemini API, Ollama Cloud, OrcaRouter, vLLM and the rest of the proxy's list) through that proxy, other Grok models through its native Grok backend, and every model ID it does not route to api.anthropic.com.",
   "keywords": [
     "codex",

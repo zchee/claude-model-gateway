@@ -309,7 +309,7 @@ func hookaTProviderManifest(manifest string) error {
 	if err := json.Unmarshal([]byte(manifest), &doc); err != nil {
 		return fmt.Errorf("parse plugin manifest: %w", err)
 	}
-	if doc.Name != "model-gateway" || doc.Version != "0.57.0" {
+	if doc.Name != "model-gateway" || doc.Version != "0.1.0" {
 		return fmt.Errorf("not the Go plugin identity: %s %s", doc.Name, doc.Version)
 	}
 	want := strings.Fields("codex openai gpt chatgpt grok kimi cursor muse vertex gemini ollama orcarouter vllm opencode llama.cpp gguf lm-studio model-picker gateway proxy subscription")
