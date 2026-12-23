@@ -29,7 +29,7 @@ import (
 )
 
 var (
-	errUsage           = errors.New("usage: models [<provider>] [--provider <provider>]")
+	errUsage           = errors.New("usage: models [<provider>] [--provider <provider>] [--all]")
 	errInvalidProvider = errors.New("invalid provider: expected a provider name such as anthropic, codex, grok, vertex, gemini, ollama, orcarouter, or vllm")
 )
 
@@ -52,8 +52,9 @@ var knownProviders = []string{
 	"vllm",
 }
 
-func parseProviderArgs(args []string) (string, error) {
-	var provider string
+// parseArgs returns the requested provider, or "" for every provider, and whether --all asks for the rows of
+// providers without a sign-in too.
+func parseArgs(args []string) (provider string, all bool, err error) {
 	hasProvider := false
 	setProvider := func(raw string) error {
 		if hasProvider {
@@ -73,28 +74,30 @@ func parseProviderArgs(args []string) (string, error) {
 		switch {
 		case arg == "--json":
 			continue
+		case arg == "--all":
+			all = true
 		case arg == "--provider":
 			if i+1 >= len(args) || strings.HasPrefix(args[i+1], "-") {
-				return "", errUsage
+				return "", false, errUsage
 			}
 			i++
 			if err := setProvider(args[i]); err != nil {
-				return "", err
+				return "", false, err
 			}
 		case strings.HasPrefix(arg, "--provider="):
 			raw := strings.TrimPrefix(arg, "--provider=")
 			if err := setProvider(raw); err != nil {
-				return "", err
+				return "", false, err
 			}
 		case strings.HasPrefix(arg, "-"):
-			return "", errUsage
+			return "", false, errUsage
 		default:
 			if err := setProvider(arg); err != nil {
-				return "", err
+				return "", false, err
 			}
 		}
 	}
-	return provider, nil
+	return provider, all, nil
 }
 
 func normalizeProvider(raw string) (string, bool) {
@@ -131,24 +134,24 @@ func isCanonicalProvider(s string) bool {
 	return true
 }
 
-func filterListing(doc jsonx.WireValue, provider string) (jsonx.WireValue, bool) {
+// listingIndex returns the index of the member that holds the rows, or false when doc is not a listing.
+func listingIndex(doc jsonx.WireValue) (int, bool) {
 	if doc.Kind != '{' {
+		return 0, false
+	}
+	i := slices.IndexFunc(doc.Members, func(m jsonx.Member) bool { return unitsEqual(m.Name, "data") })
+	return i, i >= 0 && doc.Members[i].Value.Kind == '['
+}
+
+// filterListing returns doc with only the rows keep accepts, or false when doc is not a listing.
+func filterListing(doc jsonx.WireValue, keep func(row jsonx.WireValue) bool) (jsonx.WireValue, bool) {
+	dataIndex, ok := listingIndex(doc)
+	if !ok {
 		return jsonx.WireValue{}, false
 	}
-	dataIndex := -1
-	for i := range doc.Members {
-		if unitsEqual(doc.Members[i].Name, "data") {
-			dataIndex = i
-			break
-		}
-	}
-	if dataIndex < 0 || doc.Members[dataIndex].Value.Kind != '[' {
-		return jsonx.WireValue{}, false
-	}
-	data := doc.Members[dataIndex].Value
 	var kept []jsonx.WireValue
-	for _, el := range data.Elements {
-		if rowProvider(el) == provider {
+	for _, el := range doc.Members[dataIndex].Value.Elements {
+		if keep(el) {
 			kept = append(kept, el)
 		}
 	}
@@ -170,11 +173,8 @@ func rowProvider(row jsonx.WireValue) string {
 			dnVal = m.Value
 		}
 	}
-	if idVal.Kind != '"' {
-		return ""
-	}
-	id, ok := wellFormed(idVal.Text)
-	if !ok || id == "" {
+	id := rowText(idVal)
+	if id == "" {
 		return ""
 	}
 	var displayName string
@@ -216,6 +216,15 @@ func rowProvider(row jsonx.WireValue) string {
 		return "anthropic"
 	}
 	return ""
+}
+
+// rowText returns a well-formed string value, or "".
+func rowText(value jsonx.WireValue) string {
+	if value.Kind != '"' {
+		return ""
+	}
+	text, _ := wellFormed(value.Text)
+	return text
 }
 
 func providerFromLabel(label string) (string, bool) {
@@ -291,7 +300,7 @@ func wellFormed(units []uint16) (string, bool) {
 
 // CompleteArgs provides shell completion candidates for the models command.
 func CompleteArgs(_ *cobra.Command, args []string, toComplete string) ([]cobra.Completion, cobra.ShellCompDirective) {
-	var hasProvider, hasJSON bool
+	var hasProvider, hasJSON, hasAll bool
 	expectProviderValue := false
 	for _, arg := range args {
 		if expectProviderValue {
@@ -302,6 +311,8 @@ func CompleteArgs(_ *cobra.Command, args []string, toComplete string) ([]cobra.C
 		switch {
 		case arg == "--json":
 			hasJSON = true
+		case arg == "--all":
+			hasAll = true
 		case arg == "--provider":
 			expectProviderValue = true
 		case strings.HasPrefix(arg, "--provider="):
@@ -324,6 +335,9 @@ func CompleteArgs(_ *cobra.Command, args []string, toComplete string) ([]cobra.C
 		}
 		if !hasJSON && strings.HasPrefix("--json", toComplete) {
 			comps = append(comps, cobra.CompletionWithDesc("--json", "Route log output to stderr"))
+		}
+		if !hasAll && strings.HasPrefix("--all", toComplete) {
+			comps = append(comps, cobra.CompletionWithDesc("--all", "Include providers that are not signed in"))
 		}
 		return comps, cobra.ShellCompDirectiveNoFileComp
 	}

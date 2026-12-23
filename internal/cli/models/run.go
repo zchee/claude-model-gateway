@@ -24,6 +24,7 @@ import (
 	"math"
 	"net"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -59,14 +60,15 @@ var (
 	errHeaderTooLarge = errors.New("response header exceeded 1 MiB limit")
 )
 
-// Run prints the complete shim listing rather than rebuilding it from catalog rows.
+// Run prints the shim listing rather than rebuilding it from catalog rows.
 func Run(ctx context.Context, call cmdctx.Call) int {
 	return RunArgs(ctx, call, nil)
 }
 
-// RunArgs prints the shim listing, optionally filtered to models belonging to one provider.
+// RunArgs prints the shim listing without the rows of providers that have no sign-in, optionally filtered to models
+// belonging to one provider. With --all it checks no sign-in and prints those rows too.
 func RunArgs(ctx context.Context, call cmdctx.Call, args []string) int {
-	provider, err := parseProviderArgs(args)
+	provider, all, err := parseArgs(args)
 	if err != nil {
 		_, _ = io.WriteString(call.Streams.Error, "model-gateway: "+err.Error()+"\n")
 		return 2
@@ -85,12 +87,16 @@ func RunArgs(ctx context.Context, call cmdctx.Call, args []string) int {
 		return 1
 	}
 	if provider != "" {
-		filtered, ok := filterListing(value, provider)
+		filtered, ok := filterListing(value, func(row jsonx.WireValue) bool { return rowProvider(row) == provider })
 		if !ok {
 			_, _ = io.WriteString(call.Streams.Error, noDataArray)
 			return 1
 		}
 		value = filtered
+	}
+	var hidden []hiddenProvider
+	if !all {
+		value, hidden = hideSignedOut(ctx, call, value)
 	}
 	document, err := jsonx.EncodeState(value)
 	if err != nil {
@@ -98,6 +104,10 @@ func RunArgs(ctx context.Context, call cmdctx.Call, args []string) int {
 		return 1
 	}
 	_, _ = call.Streams.Log.Write(document)
+	// With --json the document itself goes to the error stream, where a notice would make it invalid JSON.
+	if len(hidden) > 0 && !slices.Contains(args, "--json") {
+		_, _ = io.WriteString(call.Streams.Error, hiddenNotice(hidden))
+	}
 	return 0
 }
 

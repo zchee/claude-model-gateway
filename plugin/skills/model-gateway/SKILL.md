@@ -714,9 +714,12 @@ reboots, and for `ensure` and the readiness gate) until `start`:
   version (`doctor` prints it) and the version the running proxy serves (`setup` prints
   `proxy on disk: ...   serving: ...` when the running proxy keeps the older one). Run `setup` to fetch the
   latest proxy. If it reports that the serving proxy is still the older one, follow its guidance: on an enabled,
-  wired installation run `ensure`. Check that `models` lists the row before you fully
+  wired installation run `ensure`. Check that `models --all` lists the row before you fully
   restart Claude Code so the picker re-reads its rows; restarting Claude Code cannot fix an old serving proxy.
   Editing `models.json` cannot add a model the proxy does not serve.
+- `models` leaves out a provider that is not signed in and names it on stderr; `/model` still lists its rows and
+  the gateway still routes them. `doctor` says how to sign in, and `models --all` lists every row. The check reads
+  the environment `models` runs in, so an API key set only where the gateway starts looks missing.
 
 ## Custom subagents on a gateway model
 
