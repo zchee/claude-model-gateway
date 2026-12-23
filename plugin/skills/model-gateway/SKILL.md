@@ -660,7 +660,8 @@ reboots, and for `ensure` and the readiness gate) until `start`:
   `wired-but-unregistered project`, but omits the Go `ensure` remedy when it identifies a Node listener.
   It compares the gateway's live model ids with the
   installed policy: `live shim model ids: PASS (match the installed policy)`, a `FAIL` that names missing and
-  extra ids, or `live shim model ids: unavailable (...)` when the list could not be fetched. A `PASS` does not
+  extra ids, or `live shim model ids: unavailable (...)` when the list could not be fetched. Native Anthropic
+  models are not part of the comparison. A `PASS` does not
   prove that every model the user wants is available.
 - `doctor` also runs a `/model` check against Claude Code's own rows; `ensure` records it per Claude Code version
   in `picker-guard.json` in the state directory and repeats a recorded failure as a notice.
