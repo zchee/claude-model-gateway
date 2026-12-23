@@ -27,7 +27,6 @@ import (
 
 	"github.com/zchee/claude-model-gateway/internal/cli/hook"
 	"github.com/zchee/claude-model-gateway/internal/configanchor"
-	"github.com/zchee/claude-model-gateway/internal/migrate"
 	"github.com/zchee/claude-model-gateway/internal/paths"
 	"github.com/zchee/claude-model-gateway/internal/selfinstall"
 )
@@ -60,7 +59,7 @@ func newHookCommand(p Process) *cobra.Command {
 				switch {
 				case !explicit:
 					_, _ = io.WriteString(stderr, "model-gateway: cannot publish.\n")
-				case errors.Is(err, configanchor.ErrChanged) && !errors.Is(err, migrate.ErrLegacy):
+				case errors.Is(err, configanchor.ErrChanged) && !errors.Is(err, selfinstall.ErrLegacy):
 					_, _ = io.WriteString(stderr, hook.AnchorChangedDiagnostic)
 				default:
 					_, _ = fmt.Fprintf(stderr, "model-gateway: %v\n", err)

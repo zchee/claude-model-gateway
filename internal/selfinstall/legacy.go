@@ -44,8 +44,8 @@ type admittedEvidence struct {
 // CheckAdmittedEvidence revalidates the admission the context carries, as AdmitLifecycleHome, AdmitEvidence or
 // WithEligibleHome made it. For an admission with pinned registries (AdmitEvidence, WithEligibleHome) it checks, in
 // order, cancellation, the selected registry path set, each registry's current contents (a registry that now
-// registers the Node plugin is a legacy installation), each registry's identity against the admitted observation, the
-// history veto, both launcher images, the legacy runtime residue and the home binding. For a lifecycle admission it
+// registers the Node plugin is a legacy installation), each registry's identity against the admitted observation, both
+// launcher images, the legacy runtime residue and the home binding. For a lifecycle admission it
 // decides the same evidence again on the retained observation. A context without an admission is checked only for
 // cancellation.
 func CheckAdmittedEvidence(ctx context.Context) error {
@@ -72,9 +72,7 @@ func CheckAdmittedMaintenance(ctx context.Context) error {
 	return CheckLegacyLauncherDirectory(evidence.anchor)
 }
 
-// check repeats the admission decision against the admitted observations. The history decision is a permit or veto
-// re-evaluated on the retained legacy directory: a veto or an observation error refuses, and a change between two
-// permitting histories is not detected.
+// check repeats the admission decision against the admitted observations.
 func (e admittedEvidence) check(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -293,7 +291,7 @@ func keepsObservedDirectories(previous, fresh *configanchor.Anchor) bool {
 
 // CheckLegacy is the read-only legacy installation check for lifecycle and publication callers. Inside an admitted
 // operation it rechecks that admission; otherwise it observes the evidence on the home observation ctx scopes, or on
-// a temporary one. A legacy installation or runtime residue returns an error matching migrate.ErrLegacy, and an
+// a temporary one. A legacy installation or runtime residue returns an error matching ErrLegacy, and an
 // observation error keeps its cause.
 func CheckLegacy(ctx context.Context, resolver paths.Resolver) error {
 	if _, ok := ctx.Value(evidenceKey{}).(admittedEvidence); ok {

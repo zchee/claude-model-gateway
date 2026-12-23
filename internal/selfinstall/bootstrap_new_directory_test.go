@@ -25,7 +25,6 @@ import (
 	gocmp "github.com/google/go-cmp/cmp"
 
 	"github.com/zchee/claude-model-gateway/internal/configanchor"
-	"github.com/zchee/claude-model-gateway/internal/migrate"
 	"github.com/zchee/claude-model-gateway/internal/paths"
 )
 
@@ -44,25 +43,6 @@ func bndTResolver(env map[string]string, onRegistryLookup func()) paths.Resolver
 	}
 	home := func() (string, error) { return "", errors.New("no account home lookup in tests") }
 	return paths.New(lookup, home, func() (string, error) { return "/", nil })
-}
-
-func TestLegacyHistoryVetoSkipsRegistryLookup(t *testing.T) {
-	tests := map[string]struct{}{"error: rolled-back history stops before resolving the registries": {}}
-	for name := range tests {
-		t.Run(name, func(t *testing.T) {
-			h := cpeTNewHome(t)
-			cpeTPlaceHistory(t, h.gatewayHome, cpeTRolledBack)
-			h.placeRegistry(t, h.cacheRegistry, cpeTRegistry{data: `{"plugins":{"model-gateway@eigenwise-toolshed":[{"installPath":"/installs/node"}]}}`})
-			var lookups int
-			r := bndTResolver(h.env, func() { lookups++ })
-			if err := CheckLegacy(t.Context(), r); !errors.Is(err, migrate.ErrLegacy) {
-				t.Errorf("CheckLegacy() = %v; want legacy refusal", err)
-			}
-			if diff := gocmp.Diff(0, lookups); diff != "" {
-				t.Errorf("registry resolver calls (-want +got):\n%s", diff)
-			}
-		})
-	}
 }
 
 func TestLegacyRegistryErrorPrecedence(t *testing.T) {
@@ -245,7 +225,7 @@ func TestBootstrapHomeAdoptsDirectoryCreatedDuringPrecheck(t *testing.T) {
 					t.Errorf("BootstrapHome() = %v; want the changed-binding refusal", err)
 				}
 			case legacyInstallation:
-				if !errors.Is(err, migrate.ErrLegacy) {
+				if !errors.Is(err, ErrLegacy) {
 					t.Errorf("BootstrapHome() = %v; want the legacy installation refusal", err)
 				}
 			}

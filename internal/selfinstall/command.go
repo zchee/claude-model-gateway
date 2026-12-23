@@ -31,7 +31,6 @@ import (
 	_ "embed"
 
 	"github.com/zchee/claude-model-gateway/internal/configanchor"
-	"github.com/zchee/claude-model-gateway/internal/migrate"
 	"github.com/zchee/claude-model-gateway/internal/paths"
 )
 
@@ -92,7 +91,7 @@ func (e *prefixedPathError) Error() string {
 // Unwrap returns the wrapped *fs.PathError.
 func (e *prefixedPathError) Unwrap() error { return e.err }
 
-// Eligible checks legacy history, registries and launchers without writing anything.
+// Eligible checks registries, launchers and runtime residue without writing anything.
 func Eligible(resolver paths.Resolver) (bool, error) {
 	anchor, err := observeHome(resolver)
 	if err != nil {
@@ -150,7 +149,7 @@ func observeHome(resolver paths.Resolver) (*configanchor.Anchor, error) {
 
 // InitializeHome creates the missing default Go state directory under a temporary home lock. Eligibility is decided
 // again under that lock, before anything is created: with the registries of the admission ctx carries, or from the
-// observed legacy directory alone (history, both launchers and runtime residue) without one. It does not authorize
+// observed legacy directory alone (both launchers and runtime residue) without one. It does not authorize
 // installation and releases the lock before returning, so no lifecycle wait happens under it.
 func InitializeHome(ctx context.Context, anchor *configanchor.Anchor) error {
 	return initializeHome(ctx, anchor, nil)
@@ -202,14 +201,9 @@ func initializeHome(ctx context.Context, anchor *configanchor.Anchor, resolver *
 	return ctx.Err()
 }
 
-// eligibleLegacyAt decides the part of eligibility that the observed legacy directory holds: the history veto, both
-// launcher images and the runtime residue, followed by the home binding.
+// eligibleLegacyAt decides the part of eligibility that the observed legacy directory holds: both launcher images
+// and the runtime residue, followed by the home binding.
 func eligibleLegacyAt(ctx context.Context, anchor *configanchor.Anchor) error {
-	if cause, err := legacyHistoryVeto(ctx, anchor); err != nil {
-		return err
-	} else if cause.kind != 0 {
-		return &legacyInstallationError{first: cause}
-	}
 	if causes, err := inspectLegacyLaunchers(anchor); err != nil {
 		return err
 	} else if causes.first.kind != 0 {
@@ -226,23 +220,7 @@ func eligibleLegacyAt(ctx context.Context, anchor *configanchor.Anchor) error {
 	return anchor.Check()
 }
 
-func legacyHistoryVeto(ctx context.Context, anchor *configanchor.Anchor) (legacyCause, error) {
-	state, allowed, err := migrate.PublicationHistoryState(ctx, anchor)
-	if err != nil {
-		return legacyCause{}, &fs.PathError{Op: "verify", Path: anchor.LegacyGatewayPath(), Err: err}
-	}
-	if allowed {
-		return legacyCause{}, nil
-	}
-	return legacyCause{kind: legacyHistory, path: filepath.Join(anchor.LegacyGatewayPath(), "migration"), state: state}, nil
-}
-
 func eligibleAt(ctx context.Context, resolver paths.Resolver, anchor *configanchor.Anchor) ([]registryObservation, error) {
-	if cause, err := legacyHistoryVeto(ctx, anchor); err != nil {
-		return nil, err
-	} else if cause.kind != 0 {
-		return nil, &legacyInstallationError{first: cause}
-	}
 	registries, causes, registryErr := observeRegistries(ctx, resolver)
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -252,14 +230,6 @@ func eligibleAt(ctx context.Context, resolver paths.Resolver, anchor *configanch
 	}
 	launchers, launcherErr := inspectLegacyLaunchers(anchor)
 	causes.merge(launchers)
-	// Resolving registries can invoke collaborators; decide on history again
-	// before authorizing the operation, even when both directory bindings match.
-	if cause, err := legacyHistoryVeto(ctx, anchor); err != nil {
-		return nil, err
-	} else if cause.kind != 0 {
-		causes.add(cause)
-		return nil, causes.refusal()
-	}
 	if err := anchor.Check(); err != nil {
 		return nil, err
 	}

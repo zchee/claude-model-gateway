@@ -10,7 +10,7 @@
 
 ## Installation and Quick Start
 
-If you already use the Node plugin, keep using it; [migration is unavailable](#migrating-from-the-node-plugin).
+If you already use the Node plugin, keep using it: [Go refuses to install beside it](#existing-node-installation).
 
 For a fresh Go installation, build at the root of a local checkout of `github.com/zchee/claude-model-gateway`. Set the build version to the plugin manifest's version (`0.1.0`); setup refuses a plain development build.
 
@@ -78,7 +78,6 @@ On macOS these operations support one caller-owned link at `~/.claude` to a call
 | `context-window` | Show or persist per-backend context windows (`--claude`, `--codex`, `--grok`) and compaction thresholds (`--codex-compact-at`, `--grok-compact-at`). |
 | `env [--write-project \| --write-user \| --remove] [--reconcile]` | Inspect or update Claude Code environment wiring and hooks. |
 | `doctor` | Run full diagnostics across settings, hosts file, catalog age, pins, and processes. |
-| `migrate (--start \| --keep-stopped \| --rollback) [--sessions-closed]` | Unavailable. Valid invocations exit 1 without changing the installation. |
 | `shadow (preflight \| report)` | Inspect the proposed shadow resources or evaluate an existing evidence file; neither command starts a gateway. |
 | `readiness-gate` | Internal hook command reading JSON hook input on stdin and restoring readiness within bounded deadlines. |
 | `hook session-start` | Read-only installation eligibility check invoked by the plugin; silent on success. |
@@ -104,9 +103,9 @@ Usage shows paths under `~/.claude/claude-model-gateway` by default. When resolv
 
 For a provider that needs a dev build of `claude-code-proxy`, `setup` can replace a dev build installed as a regular file with a release that lacks the provider and remove its rows. It leaves an [accepted symlink](#installation-and-quick-start) unchanged. The supervisor uses the proxy's `/healthz` to decide whether a restart is needed; a slow `/v1/models` can delay readiness or preserve the previous listing without restarting a healthy proxy. For stale picker rows, run `"$HOME/.claude/claude-model-gateway/bin/claude-model-gateway" catalog --refresh` from a wired project and restart the Claude Code session. See [model listing and cache behavior](plugin/skills/model-gateway/SKILL.md#models-and-the-http-listing).
 
-## Migrating from the Node Plugin
+## Existing Node Installation
 
-Migration from the Node plugin is unavailable. Keep the Node plugin enabled and its gateway running. `migrate` refuses every mode, including `--rollback`, without reading or changing the installation. Go does not transfer Node files or use a previous Go installation from the shared directory. Setup and launch checks can refuse on Node installation evidence even if no Node process is running. Separate directories do not make concurrent Node and Go operation safe. If `doctor` reports unfinished, conflicting, or unreadable migration history, leave the files unchanged and inspect the history. The [historical implementation notes](docs/port/model-gateway-go-port.md#open-points-of-the-migration-command) do not describe a supported switch.
+Go does not take over a home that uses the Node plugin, and it transfers no Node files. Setup and launch checks can refuse on Node installation evidence even if no Node process is running. Separate directories do not make concurrent Node and Go operation safe.
 
 ## Shadow Mode
 

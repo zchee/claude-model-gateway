@@ -22,8 +22,6 @@ import (
 	gocmp "github.com/google/go-cmp/cmp"
 
 	"github.com/zchee/claude-model-gateway/internal/localprov"
-	"github.com/zchee/claude-model-gateway/internal/migrate"
-	"github.com/zchee/claude-model-gateway/internal/ownership"
 	"github.com/zchee/claude-model-gateway/internal/paths"
 	"github.com/zchee/claude-model-gateway/internal/policy"
 	"github.com/zchee/claude-model-gateway/internal/proxymodels"
@@ -32,7 +30,7 @@ import (
 
 func TestNodeProviderAdviceKeepsProviderDetails(t *testing.T) {
 	const (
-		advice   = "Migration is unavailable; keep using the Node plugin."
+		advice   = "Keep using the Node plugin."
 		stable   = "/fixture/bin/model-gateway"
 		proxy    = "/fixture/bin/claude-code-proxy"
 		proxyCfg = "/fixture/config"
@@ -91,48 +89,6 @@ func TestNodeProviderAdviceKeepsProviderDetails(t *testing.T) {
 			}
 			if diff := gocmp.Diff([]string{tt.want}, log); diff != "" {
 				t.Errorf("provider advice mismatch (-want +got):\n%s", diff)
-			}
-		})
-	}
-}
-
-func TestHistoryReportsTornPrefixWithoutRecoveryCommands(t *testing.T) {
-	const advice = "; remedy: Migration is unavailable; keep using the Node plugin. Leave the files unchanged and inspect the migration history."
-	tests := map[string]struct {
-		view    legacyView
-		wantLog string
-		wantErr string
-	}{
-		"success: torn forward prefix retains its pending install": {
-			view:    legacyView{history: migrate.History{State: migrate.HistoryUnfinished, Torn: true, Phase: "forward", PendingOp: "install"}},
-			wantLog: "migration journal: torn tail after a forward prefix, pending install" + advice,
-		},
-		"error: split Node listener conflicts with a torn rollback": {
-			view:    legacyView{node: true, split: true, history: migrate.History{State: migrate.HistoryUnfinished, Torn: true, Phase: "rollback", PendingOp: "restore"}},
-			wantLog: "migration journal: torn tail after a rollback prefix, pending restore" + advice,
-			wantErr: "model-gateway: ERROR: legacy-node is incompatible with the unfinished migration (reverse)" + advice,
-		},
-	}
-	for name, tt := range tests {
-		t.Run(name, func(t *testing.T) {
-			var log, errs []string
-			failed := reportHistory(func(format string, args ...any) {
-				log = append(log, fmt.Sprintf(format, args...))
-			}, func(format string, args ...any) {
-				errs = append(errs, fmt.Sprintf(format, args...))
-			}, ownership.Owner{}, tt.view, "15433")
-			var wantErrs []string
-			if tt.wantErr != "" {
-				wantErrs = []string{tt.wantErr}
-			}
-			if failed != (tt.wantErr != "") {
-				t.Errorf("reportHistory failed = %v, want %v", failed, tt.wantErr != "")
-			}
-			if diff := gocmp.Diff([]string{tt.wantLog}, log); diff != "" {
-				t.Errorf("report stream mismatch (-want +got):\n%s", diff)
-			}
-			if diff := gocmp.Diff(wantErrs, errs); diff != "" {
-				t.Errorf("error stream mismatch (-want +got):\n%s", diff)
 			}
 		})
 	}

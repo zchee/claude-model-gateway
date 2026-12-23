@@ -32,7 +32,6 @@ import (
 	"github.com/zchee/claude-model-gateway/internal/cli/setup"
 	"github.com/zchee/claude-model-gateway/internal/launch"
 	"github.com/zchee/claude-model-gateway/internal/lifecycle"
-	"github.com/zchee/claude-model-gateway/internal/migrate"
 	"github.com/zchee/claude-model-gateway/internal/release"
 	"github.com/zchee/claude-model-gateway/internal/selfinstall"
 	statuscore "github.com/zchee/claude-model-gateway/internal/status"
@@ -151,7 +150,7 @@ func TestSetupIndependentStateCreatesGoHomeBeforeLifecycleLock(t *testing.T) {
 				if tt.alsoUpdater {
 					clause += ` (more causes exist; "claude-model-gateway doctor" lists every cause)`
 				}
-				want := migrate.LegacyInstallationMessage + "\nmodel-gateway: cause: " + clause + ".\n"
+				want := selfinstall.LegacyInstallationMessage + "\nmodel-gateway: cause: " + clause + ".\n"
 				if diff := gocmp.Diff(want, f.errs.String()); diff != "" {
 					t.Errorf("stderr (-want +got):\n%s", diff)
 				}

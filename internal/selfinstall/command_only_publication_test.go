@@ -49,19 +49,19 @@ func TestCommandLauncherAdmission(t *testing.T) {
 		nodeUpdater bool
 		legacy      bool
 	}{
-		"error: identical bytes with mode 0644":           {command: cpeTGoCommand, mode: 0o644},
-		"error: identical bytes with mode 0700":           {command: cpeTGoCommand, mode: 0o700},
-		"error: identical bytes with mode 0400":           {command: cpeTGoCommand, mode: 0o400},
-		"error: Node launcher after a commit":             {command: cpeTNodeCommand, legacy: true},
-		"error: partial Go bytes":                         {command: cpeTGoCommandPart},
-		"error: Node updater and registry after a commit": {nodeUpdater: true, legacy: true},
-		"error: symlinked command after a commit":         {command: cpeTLinkToGoCommand},
-		"error: directory at the command name":            {command: cpeTDirectory},
+		"error: identical bytes with mode 0644": {command: cpeTGoCommand, mode: 0o644},
+		"error: identical bytes with mode 0700": {command: cpeTGoCommand, mode: 0o700},
+		"error: identical bytes with mode 0400": {command: cpeTGoCommand, mode: 0o400},
+		"error: Node launcher":                  {command: cpeTNodeCommand, legacy: true},
+		"error: partial Go bytes":               {command: cpeTGoCommandPart},
+		"error: Node updater and registry":      {nodeUpdater: true, legacy: true},
+		"error: symlinked command":              {command: cpeTLinkToGoCommand},
+		"error: directory at the command name":  {command: cpeTDirectory},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
 			h := cpeTNewHome(t)
-			cpeTPlaceHistory(t, h.gatewayHome, cpeTCommitted)
+			sinsTMkdir(t, h.gatewayHome, 0o700)
 			h.place(t, h.launcher, tc.command)
 			if tc.mode != 0 {
 				if err := os.Chmod(h.launcher, tc.mode); err != nil {

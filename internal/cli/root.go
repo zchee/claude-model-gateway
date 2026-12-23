@@ -52,7 +52,6 @@ import (
 	"github.com/zchee/claude-model-gateway/internal/install"
 	"github.com/zchee/claude-model-gateway/internal/launch"
 	"github.com/zchee/claude-model-gateway/internal/lifecycle"
-	engmigrate "github.com/zchee/claude-model-gateway/internal/migrate"
 	"github.com/zchee/claude-model-gateway/internal/ownership"
 	"github.com/zchee/claude-model-gateway/internal/paths"
 	"github.com/zchee/claude-model-gateway/internal/procinfo"
@@ -75,9 +74,6 @@ type Process struct {
 	Exit func(int)
 	// ObserveWorkerStartFence, when non-nil, observes worker start-fence phases for serve-shim.
 	ObserveWorkerStartFence func(serveshim.WorkerStartFencePhase, int)
-	// ObserveMigration receives checkpoints from the historical migration engine when set by code.
-	// The public migrate command does not use it.
-	ObserveMigration engmigrate.EffectObserver
 	// OpenShadowEvidence replaces the report's evidence opener when non-nil.
 	// The report owns and closes any file the opener returns.
 	OpenShadowEvidence func(stateDir string) (*os.File, int64, error)
@@ -446,7 +442,7 @@ func newRoot(name string, commands []sourceCommand, p Process) *cobra.Command {
 		}
 		root.AddCommand(cmd)
 	}
-	root.AddCommand(version.NewCommand(), completions.NewCommand(), newHookCommand(p), newMigrateCommand())
+	root.AddCommand(version.NewCommand(), completions.NewCommand(), newHookCommand(p))
 	return root
 }
 
@@ -910,8 +906,8 @@ func reportFatal(stderr io.Writer, err error) error {
 	if cmdctx.WriteLegacyRefusal(stderr, err) {
 		return errReported
 	}
-	if errors.Is(err, engmigrate.ErrLegacy) && err.Error() == engmigrate.ErrLegacy.Error() {
-		_, _ = fmt.Fprintln(stderr, engmigrate.LegacyInstallationMessage)
+	if errors.Is(err, selfinstall.ErrLegacy) && err.Error() == selfinstall.ErrLegacy.Error() {
+		_, _ = fmt.Fprintln(stderr, selfinstall.LegacyInstallationMessage)
 		return errReported
 	}
 	const prefix = installedName + ": "

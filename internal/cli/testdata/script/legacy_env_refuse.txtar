@@ -1,4 +1,4 @@
-# On a legacy home without committed migration, mutating env operations refuse without writing and advise keeping the Node plugin.
+# On a legacy home, mutating env operations refuse without writing and advise keeping the Node plugin.
 
 write-template ${HOME}/.claude/plugins/installed_plugins.json legacy_registry.json
 write-template ${PROJECT}/.claude/settings.local.json initial_local.json

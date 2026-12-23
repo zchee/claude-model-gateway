@@ -22,10 +22,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
-
-	"github.com/zchee/claude-model-gateway/internal/paths"
 )
 
 func TestGoStateInitializationUsesAdmittedRegistries(t *testing.T) {
@@ -161,87 +158,6 @@ func replaceRegistryFixture(t *testing.T, path, data string) {
 	}
 	if err := os.Rename(staged, path); err != nil {
 		t.Fatal(err)
-	}
-}
-
-func TestPublisherRereadsAdmittedHistory(t *testing.T) {
-	tests := map[string]struct {
-		history cpeTHistory
-	}{
-		"success: unchanged committed history": {},
-		"error: history rolls back":            {history: cpeTRolledBack},
-		"error: an unfinished journal appears": {history: cpeTPending},
-		"error: a malformed journal appears":   {history: cpeTInvalid},
-	}
-	for name, tt := range tests {
-		for _, publisher := range []string{"PublishCommand", "PublishSessionStart"} {
-			t.Run(name+"/"+publisher, func(t *testing.T) {
-				h := cpeTNewHome(t)
-				cpeTPlaceHistory(t, h.gatewayHome, cpeTCommitted)
-				cpeTAge(t, h.root)
-
-				var change func(*testing.T, *cpeTHome)
-				if tt.history != cpeTNoHistory {
-					change = func(t *testing.T, h *cpeTHome) {
-						cpeTPlaceHistory(t, h.gatewayHome, tt.history)
-					}
-				}
-				err := publishFromAdmission(t, h, publisher, change)
-				if change == nil || err == nil {
-					return
-				}
-				// Ask admission about the same history after the first operation has released the lock.
-				admissionErr := WithEligibleHome(t.Context(), h.resolver(), func(context.Context) error {
-					t.Fatal("fixture: admission accepted changed history")
-					return nil
-				})
-				if tt.history != cpeTInvalid {
-					cpeTCheckRefusal(t, "admission with changed history", admissionErr)
-					cpeTCheckRefusal(t, publisher, err)
-					return
-				}
-				for _, historyErr := range []error{admissionErr, err} {
-					h.checkInput(t, publisher, historyErr, cpeTInputHistory)
-					if historyErr == nil || !strings.Contains(historyErr.Error(), "does not end in an LF") {
-						t.Errorf("malformed history diagnostic = %v; want its truncated-manifest cause", historyErr)
-					}
-				}
-			})
-		}
-	}
-}
-
-func TestPublisherReadsHistoryAfterResolvingRegistries(t *testing.T) {
-	tests := map[string]struct{ sessionStart bool }{
-		"error: command publication observes the rollback":       {},
-		"error: session-start publication observes the rollback": {sessionStart: true},
-	}
-	for name := range tests {
-		t.Run(name, func(t *testing.T) {
-			h := cpeTNewHome(t)
-			cpeTPlaceHistory(t, h.gatewayHome, cpeTCommitted)
-			var armed bool
-			var before map[string]cpeTEntry
-			r := paths.New(func(key string) (string, bool) {
-				// Arm inside locked admission, then change history on the first publication-time registry lookup.
-				if armed && key == "CLAUDE_CODE_PLUGIN_CACHE_DIR" {
-					armed = false
-					cpeTPlaceHistory(t, h.gatewayHome, cpeTRolledBack)
-					before = cpeTTree(t, h.root)
-				}
-				value, ok := h.env[key]
-				return value, ok
-			}, func() (string, error) { return h.home, nil }, func() (string, error) { return h.root, nil })
-			err := WithEligibleHome(t.Context(), r, func(ctx context.Context) error {
-				armed = true
-				return cpeTInitializeGoState(ctx, r)
-			})
-			if before == nil {
-				t.Fatalf("publisher never resolved the registry after locked admission: %v", err)
-			}
-			cpeTCheckRefusal(t, "publication after rollback", err)
-			cpeTUnchanged(t, "publication after rollback", h.root, before)
-		})
 	}
 }
 

@@ -522,7 +522,7 @@ func (a *Anchor) CheckHomeTrust(safeMode bool) error {
 }
 
 // LockHome takes a nonblocking flock on the already-observed home; safeMode
-// keeps the publisher's stricter direct-home rule separate from migration's.
+// keeps the publisher's stricter direct-home rule.
 func (a *Anchor) LockHome(safeMode bool) (err error) {
 	if a.locked {
 		return failure(a.homePath, unix.EBUSY)

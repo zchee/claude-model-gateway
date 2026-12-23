@@ -25,8 +25,6 @@ import (
 	"testing"
 
 	gocmp "github.com/google/go-cmp/cmp"
-
-	"github.com/zchee/claude-model-gateway/internal/migrate"
 )
 
 // bhlTNodeRegistration registers the Node plugin in a plugin registry, as the registry reader's own tests do.
@@ -177,7 +175,7 @@ func TestBootstrapHomeRechecksEvidenceUnderHomeLock(t *testing.T) {
 				}
 				return
 			}
-			if !errors.Is(err, migrate.ErrLegacy) {
+			if !errors.Is(err, ErrLegacy) {
 				t.Errorf("BootstrapHome() = %v; want the legacy installation refusal", err)
 			}
 			if !errors.Is(statErr, fs.ErrNotExist) {

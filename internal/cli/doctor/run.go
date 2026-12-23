@@ -22,7 +22,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"math"
 	"path/filepath"
 	"slices"
@@ -33,7 +32,7 @@ import (
 
 	"github.com/zchee/claude-model-gateway/internal/cli/cmdctx"
 	"github.com/zchee/claude-model-gateway/internal/config"
-	"github.com/zchee/claude-model-gateway/internal/migrate"
+	"github.com/zchee/claude-model-gateway/internal/configanchor"
 	"github.com/zchee/claude-model-gateway/internal/ownership"
 	"github.com/zchee/claude-model-gateway/internal/paths"
 	"github.com/zchee/claude-model-gateway/internal/pickerguard"
@@ -49,8 +48,7 @@ import (
 )
 
 // Run reports gateway health and independent wiring findings without repairing endpoints. It changes nothing it
-// observes: the shim, ownership and readiness facts come from one read-only status sample, and the migration history is
-// read without a lock.
+// observes: the shim, ownership and readiness facts come from one read-only status sample.
 func Run(ctx context.Context, call cmdctx.Call) int {
 	logW := cmp.Or(call.Streams.Log, io.Discard)
 	errW := cmp.Or(call.Streams.Error, io.Discard)
@@ -94,7 +92,7 @@ func Run(ctx context.Context, call cmdctx.Call) int {
 	publicPort := portString(config.PublicPort.Get(lookup), "18764")
 	listingPort := portString(config.WorkerPort(lookup), publicPort)
 	home, _ := resolver.HomeDir()
-	legacy := judgeLegacy(ctx, snapshot, snapshotErr, legacyHome, publicPort, listingPort, home)
+	legacy := judgeLegacy(snapshot, snapshotErr, publicPort, listingPort)
 
 	logf("gateway build: %s", buildVer)
 	logf("state directory: %s (%s)", cmp.Or(stateDir, "unknown"), stateTag)
@@ -212,8 +210,10 @@ func Run(ctx context.Context, call cmdctx.Call) int {
 		}
 		reportHolder(logf, owner, snapshot.Shim.OwnerAffirmative, legacy, publicPort, listingPort)
 	}
-	// The history is read on its own, so it is reported also when no usable status sample exists.
-	if reportHistory(logf, errf, owner, legacy, publicPort) {
+	if legacy.waived {
+		logf("legacy-node; %s", nodeAdvice)
+	}
+	if reportConfigDirectory(errf, home) {
 		failed = true
 	}
 	if snapshotErr == nil {
@@ -289,13 +289,11 @@ func Run(ctx context.Context, call cmdctx.Call) int {
 }
 
 const (
-	migrationUnavailable = "Migration is unavailable; keep using the Node plugin."
-	nodeRemedy           = "; remedy: " + migrationUnavailable
-	keepFilesAdvice      = migrationUnavailable + " Leave the files unchanged and inspect the migration history."
-	historyRemedy        = "; remedy: " + keepFilesAdvice
+	nodeAdvice = "Keep using the Node plugin."
+	nodeRemedy = "; remedy: " + nodeAdvice
 )
 
-// legacyView is what one sample and the install home's migration history show about this install's Node gateway.
+// legacyView is what one sample shows about this install's Node gateway.
 type legacyView struct {
 	// node is set when the public port's holder was identified, from its socket, its process and its command line, as
 	// the Node gateway of this install.
@@ -305,50 +303,36 @@ type legacyView struct {
 	// split is set when the listing and the health document are read on another port than the public one: nothing
 	// shows that the same Node process serves both.
 	split bool
-	// history is the install home's migration history; historyErr is set instead when it cannot be used, and
-	// historyUnsupported when this platform has no migration journal at all, which says nothing about a history.
-	history            migrate.History
-	historyErr         *migrate.HistoryError
-	historyUnsupported bool
 	// waived is set when the installed Go gateway's version and policy comparisons do not apply: the Node gateway
-	// holds the very listener sampled and no migration was started, or one was rolled back completely.
+	// holds the very listener sampled.
 	waived bool
 }
 
-// beforeMigration reports whether the history was read and shows no migration, or one rolled back completely.
-func (v legacyView) beforeMigration() bool {
-	return v.historyErr == nil && !v.historyUnsupported && (v.history.State == migrate.HistoryAbsent || v.history.State == migrate.HistoryRolledBack)
+// judgeLegacy decides the holder's identity, and then whether the comparisons apply.
+func judgeLegacy(snapshot statuscore.Snapshot, snapshotErr error, publicPort, listingPort string) legacyView {
+	if snapshotErr != nil || snapshot.Shim.Owner.Class != ownership.LegacyNode {
+		return legacyView{}
+	}
+	split := listingPort != publicPort
+	return legacyView{node: true, script: nodeScriptWord(snapshot.Shim.Owner.Root), split: split, waived: !split}
 }
 
-// judgeLegacy decides the holder's identity and the history independently, and then whether the comparisons apply.
-func judgeLegacy(ctx context.Context, snapshot statuscore.Snapshot, snapshotErr error, gatewayHome, publicPort, listingPort string, home ...string) legacyView {
-	var v legacyView
-	var h migrate.History
-	var err error
-	if len(home) == 1 && home[0] != "" {
-		h, err = migrate.ReadNormalHistory(ctx, home[0], gatewayHome)
-	} else {
-		h, err = migrate.ReadHistory(ctx, gatewayHome)
+// reportConfigDirectory reports a Claude configuration directory that the gateway's other commands refuse to use, such
+// as a link to a missing or untrusted target, and whether there was one.
+func reportConfigDirectory(errf func(string, ...any), home string) bool {
+	if home == "" {
+		return false
 	}
-	switch herr, ok := errors.AsType[*migrate.HistoryError](err); {
-	case err == nil:
-		v.history = h
-	case ok && errors.Is(err, errors.ErrUnsupported):
-		// Without descriptor-relative reads that refuse links the journal is not supported here at all.
-		v.historyUnsupported = true
-	case ok:
-		v.historyErr = herr
-	default:
-		v.historyErr = &migrate.HistoryError{Problem: migrate.HistoryUnreadable, Path: filepath.Join(gatewayHome, "migration"), Err: err}
+	anchor, err := configanchor.Observe(home)
+	if err == nil {
+		_ = anchor.Close()
+		return false
 	}
-	if snapshotErr != nil || snapshot.Shim.Owner.Class != ownership.LegacyNode {
-		return v
+	if errors.Is(err, errors.ErrUnsupported) {
+		return false
 	}
-	v.node = true
-	v.script = nodeScriptWord(snapshot.Shim.Owner.Root)
-	v.split = listingPort != publicPort
-	v.waived = !v.split && v.beforeMigration()
-	return v
+	errf("model-gateway: ERROR: cannot use the Claude configuration directory %s: %v.", strconv.Quote(filepath.Join(home, ".claude")), err)
+	return true
 }
 
 // nodeScriptWord returns root's bin/model-gateway.js as one shell double-quoted word, with backslash, double quote,
@@ -379,76 +363,6 @@ func reportHolder(logf func(string, ...any), owner ownership.Owner, affirmative 
 	case affirmative && owner.Class == ownership.Unknown && owner.Cause == "unidentified" && owner.PID > 0:
 		logf("public listener on :%s: unidentified (PID %d)", publicPort, owner.PID)
 	}
-}
-
-// reportHistory reports the migration history, the Node gateway's incompatibility with it and the waiver, and
-// whether the history or the incompatibility failed. owner is the zero Owner when no sample exists.
-func reportHistory(logf, errf func(string, ...any), owner ownership.Owner, v legacyView, publicPort string) bool {
-	if v.historyUnsupported {
-		return false
-	}
-	failed := false
-	if he := v.historyErr; he != nil {
-		errf("model-gateway: ERROR: cannot read migration history in %s: %s. Inspect the history before retrying.", strconv.Quote(he.Path), strconv.Quote(historyCause(he)))
-		failed = true
-		if v.node && he.Problem == migrate.HistoryUnreadable {
-			errf("model-gateway: ERROR: legacy-node on :%s while the migration history cannot be read%s", publicPort, historyRemedy)
-		}
-	} else {
-		switch {
-		case v.history.State == migrate.HistoryUnfinished && v.history.Torn:
-			// A torn tail is never shown as a terminal phase: the phase is only that of the complete prefix.
-			logf("migration journal: torn tail after a %s prefix, pending %s%s", v.history.Phase, cmp.Or(v.history.PendingOp, "none"), historyRemedy)
-		case v.history.State == migrate.HistoryUnfinished:
-			logf("migration journal: %s, pending %s%s", v.history.Phase, cmp.Or(v.history.PendingOp, "none"), historyRemedy)
-		case v.history.State == migrate.HistoryRolledBack && owner.Class == ownership.Ours:
-			// On the Node gateway the rollback is part of its allowance; elsewhere only this install's supervisor runs
-			// the Go side of the completed rollback.
-			logf("migration journal: rolled back")
-		}
-	}
-
-	if v.node && v.historyErr == nil {
-		direction := "forward"
-		if v.history.Phase == "rollback" || v.history.Phase == "rolled-back" {
-			direction = "reverse"
-		}
-		unfinished, committed := v.history.State == migrate.HistoryUnfinished, v.history.State == migrate.HistoryCommitted
-		switch {
-		case unfinished && !v.split:
-			errf("model-gateway: ERROR: legacy-node blocks unfinished migration%s", historyRemedy)
-		case committed && !v.split:
-			errf("model-gateway: ERROR: legacy-node unexpected after Go commit%s", historyRemedy)
-		case unfinished:
-			errf("model-gateway: ERROR: legacy-node is incompatible with the unfinished migration (%s)%s", direction, historyRemedy)
-		case committed:
-			errf("model-gateway: ERROR: legacy-node conflicts with the Go commit%s", historyRemedy)
-		}
-		if unfinished || committed {
-			failed = true
-		}
-	}
-
-	if v.waived {
-		if v.history.State == migrate.HistoryRolledBack {
-			logf("legacy-node; rollback complete; %s", migrationUnavailable)
-		} else {
-			logf("legacy-node; %s", migrationUnavailable)
-		}
-	}
-	return failed
-}
-
-// historyCause is the nonempty text of why the history cannot be used, without repeating the path the record names.
-func historyCause(he *migrate.HistoryError) string {
-	err := he.Err
-	if pe, ok := errors.AsType[*fs.PathError](err); ok && pe.Path == he.Path {
-		err = pe.Err
-	}
-	if err == nil {
-		return "unknown error"
-	}
-	return cmp.Or(err.Error(), "unknown error")
 }
 
 // reportNodeReadiness reports whether a Codex check or upstream hold failed on this install's Node gateway and emits

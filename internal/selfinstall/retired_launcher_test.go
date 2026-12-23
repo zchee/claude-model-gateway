@@ -24,8 +24,6 @@ import (
 	"testing"
 
 	gocmp "github.com/google/go-cmp/cmp"
-
-	"github.com/zchee/claude-model-gateway/internal/migrate"
 )
 
 func TestCheckLegacyClassifiesOldLauncherNames(t *testing.T) {
@@ -90,7 +88,7 @@ func TestCheckLegacyClassifiesOldLauncherNames(t *testing.T) {
 					err := CheckLegacy(t.Context(), h.resolver())
 					switch {
 					case tc.legacy:
-						if !errors.Is(err, migrate.ErrLegacy) || err.Error() != migrate.LegacyInstallationMessage {
+						if !errors.Is(err, ErrLegacy) || err.Error() != LegacyInstallationMessage {
 							t.Fatalf("CheckLegacy() = %v, want legacy refusal", err)
 						}
 						cause, more := FormatLegacyCause(err)
@@ -98,7 +96,7 @@ func TestCheckLegacyClassifiesOldLauncherNames(t *testing.T) {
 							t.Errorf("legacy cause (-want +got):\n%s; more=%v", diff, more)
 						}
 					case tc.wantErr != "":
-						if err == nil || errors.Is(err, migrate.ErrLegacy) || !strings.Contains(err.Error(), tc.wantErr) || !strings.Contains(err.Error(), path) {
+						if err == nil || errors.Is(err, ErrLegacy) || !strings.Contains(err.Error(), tc.wantErr) || !strings.Contains(err.Error(), path) {
 							t.Errorf("CheckLegacy() = %v, want a nonlegacy error naming %s and %q", err, path, tc.wantErr)
 						}
 					case err != nil:

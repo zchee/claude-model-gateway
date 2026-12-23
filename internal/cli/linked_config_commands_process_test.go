@@ -350,14 +350,6 @@ func (f configLinkHome) run(ctx context.Context, args ...string) (int, string, s
 	return code, out.String(), stderr.String()
 }
 
-func (f configLinkHome) runHistoricalMigration(ctx context.Context, args ...string) (int, string, string) {
-	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
-	defer cancel()
-	var out, stderr bytes.Buffer
-	code := cli.RunHistoricalMigrationForTest(ctx, args, &out, &stderr, f.process())
-	return code, out.String(), stderr.String()
-}
-
 func (f configLinkHome) call(out, stderr io.Writer) cmdctx.Call {
 	p := f.process()
 	return cmdctx.Call{
@@ -505,7 +497,7 @@ func configLinkCheckWiring(t *testing.T, path, url, stable string) {
 		t.Errorf("foreign theme changed in %s", path)
 	}
 	for _, event := range []string{"SessionStart", "UserPromptSubmit"} {
-		if got := hookMigrateTHasExecHook(settings.Hooks, event, stable); got != (url != "") {
+		if got := hookCLITHasExecHook(settings.Hooks, event, stable); got != (url != "") {
 			t.Errorf("%s %s owned hook present=%v, want %v", path, event, got, url != "")
 		}
 		if url == "" {

@@ -43,9 +43,9 @@ not the stable binary or Claude settings. Use a clean absolute path with no `..`
 consume gateway state or publish files refuse a nonempty override that names `~/.claude/model-gateway` by
 spelling or filesystem identity:
 `model-gateway: MODEL_GATEWAY_STATE_DIR must not name the legacy model-gateway directory.`
-`version`, raw completion generation and `migrate` do not consume state.
+`version` and raw completion generation do not consume state.
 
-For a working Node installation, keep using the Node plugin and its own commands (see "Moving from the Node plugin").
+For a working Node installation, keep using the Node plugin and its own commands (see "Existing Node installation").
 Node state stays in `~/.claude/model-gateway`. Run operator commands directly with the stable Go binary
 in `~/.claude/claude-model-gateway/bin`. To upgrade without changing recorded wiring, run `setup --preserve-wiring`
 on the newly built binary instead of using `~/.claude/model-gateway/update.js`. When the running gateway was
@@ -136,8 +136,8 @@ gateway, wire a project, discover models, or change an endpoint.
 
 SessionStart admission errors go to stderr and exit 1. Common diagnostics:
 
-- `model-gateway: legacy installation detected; keep using the Node plugin.`: Node evidence or a readable
-  unfinished or rolled-back journal blocks admission. When followed by a `model-gateway: cause:` line, read it
+- `model-gateway: legacy installation detected; keep using the Node plugin.`: Node evidence blocks
+  admission. When followed by a `model-gateway: cause:` line, read it
   for the first finding. If it reports more causes, use `model-gateway doctor` to inspect the evidence it can read.
   If either registry path fails to resolve, doctor lists no registry causes. A registration can still block
   admission if its install path is missing. Keep using Node if installed and leave the files unchanged.
@@ -149,8 +149,7 @@ SessionStart admission errors go to stderr and exit 1. Common diagnostics:
   mean the hook tried to write. Inspect unreadable files, unknown launcher contents, and unsafe permissions
   with `model-gateway doctor`.
 
-`setup`, `ensure` and the mutating `env` operations also check for a legacy installation. A committed migration
-journal does not override Node evidence. Go no longer creates `~/.claude/model-gateway/model-gateway.js`,
+`setup`, `ensure` and the mutating `env` operations also check for a legacy installation. Go no longer creates `~/.claude/model-gateway/model-gateway.js`,
 `~/.claude/model-gateway/update.js`, or `~/.claude/toolshed/registry/model-gateway.json`. `doctor` names retired
 Go compatibility files. Nothing deletes them automatically. Switch callers to the stable Go binary first and
 check that no settings file names a retired file before deleting it; unregistered projects cannot be checked
@@ -193,8 +192,7 @@ even when empty, then the project's `.claude/settings.local.json`, the project's
   A plain refusal prints `model-gateway: legacy installation detected; keep using the Node plugin.` on stderr,
   followed by `model-gateway: cause:` when the check identified a cause. If that line reports more causes, use
   `model-gateway doctor` to inspect them. A refusal combined with another failure keeps the ordinary readiness
-  guidance. The gate exits 2 for a prompt or 1 otherwise. A committed migration journal does not override Node
-  evidence. An explicit disable or the legacy URL can take the earlier policy branch instead.
+  guidance. The gate exits 2 for a prompt or 1 otherwise. An explicit disable or the legacy URL can take the earlier policy branch instead.
 - **stopped**: the gateway was stopped on purpose with `stop`. The stop survives reboots and upgrades, and
   automatic recovery honors it, so in a wired project the prompt gate refuses until the user runs `start` (or
   `setup`), which clears the stop. `setup --preserve-wiring`, what the updater runs, keeps an intentional stop
@@ -610,7 +608,7 @@ For a full health check:
 "$HOME/.claude/claude-model-gateway/bin/claude-model-gateway" doctor
 ```
 
-On a working Go installation without unresolved migration history, follow the remedy if one is shown. If you
+On a working Go installation, follow the remedy if one is shown. If you
 intend to perform maintenance on such an installation, run `ensure`. It can publish files and repair owned
 wiring. It starts the gateway only if that installation is eligible, enabled, wired, and not intentionally stopped.
 
@@ -645,7 +643,7 @@ reboots, and for `ensure` and the readiness gate) until `start`:
 - **`Switched to <model> because <row> is not available` after picking a `From gateway` row**: the session
   may still be showing a retired or dropped id. An unlisted retired id takes native Anthropic fallback, not
   an automatic provider or billing change. If `doctor` reports `stale`, follow any remedy only on a working Go
-  installation without unresolved migration history.
+  installation.
   If it reports `stored baseUrl differs from expected`, the picker rows match the live listing; a refresh from a
   wired project does not rewrite the cache solely to change `baseUrl`. The refresh can write if its computed
   picker rows differ, including rows from the saved Anthropic catalog or previous server choices. If the cache
@@ -729,17 +727,11 @@ model, give it a definition file `.claude/agents/<name>.md` whose frontmatter `m
 gateway advertises, start a new session, and invoke it without a `model` argument so the frontmatter applies.
 The routing of that id is the gateway's normal routing; a complete spawn through this path has not been verified.
 
-## Moving from the Node plugin
+## Existing Node installation
 
-Migration from the Node plugin is unavailable. Keep using the Node plugin and leave its gateway running. In
-normal mode every valid `migrate` invocation refuses without reading or changing the installation:
-`model-gateway: migration is unavailable; keep using the Node plugin.` With `MODEL_GATEWAY_SHADOW=1`, the
-shadow guard instead prints `model-gateway: command unavailable in shadow mode.` before dispatching `migrate`.
-Go does not transfer Node state, use the previous shared Go layout, or provide rollback. If `doctor` reports
-unfinished, conflicting or unreadable history, leave the files unchanged and inspect the history.
-Do not treat `ensure`, `setup`, `pin` or `stop` as remedies for that Node installation. The
-[historical migration notes](../../../docs/port/model-gateway-go-port.md#open-points-of-the-migration-command)
-are not operator instructions.
+Go does not take over a home that uses the Node plugin: it transfers no Node state and refuses to install beside
+it. Keep using the Node plugin and leave its gateway running. Do not treat `ensure`, `setup`, `pin` or `stop` as
+remedies for that Node installation.
 
 ## Removed or not supported
 
@@ -753,6 +745,6 @@ are not operator instructions.
 - **Shadow serving is not available in this version.** With `MODEL_GATEWAY_SHADOW=1`, only two commands are
   available on supported platforms: `shadow preflight` inspects proposed resources, and `shadow report` reads
   existing evidence. Shadow mode refuses `serve-shim`, `serve-worker`, `stop`, `status` and `doctor` before
-  accessing gateway state. Do not use shadow mode for a live account check or a pre-cutover soak.
+  accessing gateway state. Do not use shadow mode for a live account check or a soak.
 - `serve-shim`, `serve-worker`, `readiness-gate` and `hook` are internal commands for the gateway and the
   hooks; do not run them by hand.

@@ -30,8 +30,8 @@ import (
 	"github.com/zchee/claude-model-gateway/internal/cli/cmdctx"
 	"github.com/zchee/claude-model-gateway/internal/cli/setup"
 	"github.com/zchee/claude-model-gateway/internal/launch"
-	"github.com/zchee/claude-model-gateway/internal/migrate"
 	"github.com/zchee/claude-model-gateway/internal/release"
+	"github.com/zchee/claude-model-gateway/internal/selfinstall"
 	statuscore "github.com/zchee/claude-model-gateway/internal/status"
 )
 
@@ -169,7 +169,7 @@ func TestSetupRefusesNewEvidenceBeforeProxyInstall(t *testing.T) {
 				if tt.evidence == lateRegistryDuringProbe {
 					cause = lateRegistryCause(f.cacheRegistry)
 				}
-				if want := migrate.LegacyInstallationMessage + "\nmodel-gateway: cause: " + cause + ".\n"; !strings.Contains(f.errs.String(), want) {
+				if want := selfinstall.LegacyInstallationMessage + "\nmodel-gateway: cause: " + cause + ".\n"; !strings.Contains(f.errs.String(), want) {
 					t.Errorf("stderr %q does not contain %q", f.errs.String(), want)
 				}
 				return
@@ -250,7 +250,7 @@ func TestSetupRefusesNewEvidenceBeforeStableBinaryReplacement(t *testing.T) {
 				if tt.registry {
 					cause = lateRegistryCause(f.cacheRegistry)
 				}
-				if want := migrate.LegacyInstallationMessage + "\nmodel-gateway: cause: " + cause + ".\n"; !strings.Contains(f.errs.String(), want) {
+				if want := selfinstall.LegacyInstallationMessage + "\nmodel-gateway: cause: " + cause + ".\n"; !strings.Contains(f.errs.String(), want) {
 					t.Errorf("stderr %q does not contain %q", f.errs.String(), want)
 				}
 				return

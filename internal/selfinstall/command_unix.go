@@ -46,6 +46,13 @@ func inspectLegacyRuntime(ctx context.Context, anchor *configanchor.Anchor) (str
 	if parent == nil {
 		return "", nil
 	}
+	st, err := fstatFile(parent)
+	if err != nil {
+		return "", err
+	}
+	if err := checkLegacyOwner(&st, anchor.LegacyGatewayPath()); err != nil {
+		return "", err
+	}
 	for _, name := range legacyRuntimeNames {
 		_, err := legacyEntryIdentity(ctx, parent, name)
 		if !errors.Is(err, fs.ErrNotExist) {
@@ -56,6 +63,15 @@ func inspectLegacyRuntime(ctx context.Context, anchor *configanchor.Anchor) (str
 		}
 	}
 	return inspectLegacyProxy(ctx, anchor, parent)
+}
+
+// checkLegacyOwner refuses a legacy directory of another user: its contents are no evidence about this user's Node
+// installation, and setup could not publish launchers there after it had already installed the proxy.
+func checkLegacyOwner(st *unix.Stat_t, dir string) error {
+	if st.Uid != uint32(os.Geteuid()) {
+		return &fs.PathError{Op: "check owner", Path: dir, Err: fs.ErrPermission}
+	}
+	return nil
 }
 
 // collectLegacyRuntime is a read-only census for doctor, not an admission check.

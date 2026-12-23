@@ -19,8 +19,8 @@ import (
 	"io"
 )
 
-// RunProcessContext dispatches argv like RunProcess, with ctx as the command's context: cancelling ctx ends a
-// migration at its next cancellation point.
+// RunProcessContext dispatches argv like RunProcess, with ctx as the command's context: cancelling ctx ends the
+// command at its next cancellation point.
 func RunProcessContext(ctx context.Context, argv []string, stdin io.Reader, stdout, stderr io.Writer, p Process) int {
 	return runProcessContext(ctx, argv, stdin, stdout, stderr, p, sourceCommands())
 }

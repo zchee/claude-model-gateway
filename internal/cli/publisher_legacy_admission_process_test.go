@@ -19,6 +19,8 @@ package cli_test
 import (
 	"bytes"
 	"context"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -31,11 +33,10 @@ import (
 )
 
 func TestPublisherCommandsRefuseNodeBeforeMutation(t *testing.T) {
-	tests := map[string]struct{ legacy, committed, existingState bool }{
+	tests := map[string]struct{ legacy, existingState bool }{
 		"success: no Node evidence reaches publication":                   {},
 		"error: registered Node blocks publication before creating state": {legacy: true},
 		"error: registered Node leaves existing state unchanged":          {legacy: true, existingState: true},
-		"error: committed history does not clear the Node registration":   {legacy: true, committed: true, existingState: true},
 	}
 	for name, tt := range tests {
 		for _, args := range [][]string{{"env", "--write-user"}, {"ensure"}, {"hook", "session-start"}} {
@@ -44,16 +45,7 @@ func TestPublisherCommandsRefuseNodeBeforeMutation(t *testing.T) {
 				state := filepath.Join(f.base, "state-override")
 				f.env["MODEL_GATEWAY_STATE_DIR"] = state
 				f.installManifest(t)
-				if tt.committed {
-					f.seedJournal(t, true, false)
-					// Keep the committed record and Node registration, but remove other evidence
-					// seeded for historical replay so it cannot mask a registry check bypass.
-					for _, name := range []string{"model-gateway.js", "update.js", "intentionally-stopped.json"} {
-						if err := os.Remove(filepath.Join(f.gateway, name)); err != nil {
-							t.Fatal(err)
-						}
-					}
-				} else if tt.legacy {
+				if tt.legacy {
 					f.legacyInstall(t, true)
 				}
 				configLinkWrite(t, f.localSettings(), f.wiredBody(), 0o600)
@@ -107,5 +99,19 @@ func TestPublisherCommandsRefuseNodeBeforeMutation(t *testing.T) {
 				configLinkNoServeInvocations(t, f, args[0])
 			})
 		}
+	}
+}
+
+func configLinkNoServeInvocations(t *testing.T, f configLinkHome, operation string) {
+	t.Helper()
+	body, err := os.ReadFile(f.serveInvocations())
+	if errors.Is(err, fs.ErrNotExist) {
+		return
+	}
+	if err != nil {
+		t.Fatalf("%s: read serving invocations: %v", operation, err)
+	}
+	if len(body) != 0 {
+		t.Fatalf("%s: unexpected serving invocations: %q", operation, body)
 	}
 }

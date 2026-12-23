@@ -26,24 +26,30 @@ import (
 	"unicode/utf8"
 
 	"github.com/zchee/claude-model-gateway/internal/configanchor"
-	"github.com/zchee/claude-model-gateway/internal/migrate"
 	"github.com/zchee/claude-model-gateway/internal/paths"
 )
+
+const legacyInstallationReason = "model-gateway: legacy installation detected; keep using the Node plugin"
+
+// LegacyInstallationMessage is the diagnostic for a legacy installation that blocks ordinary publication.
+const LegacyInstallationMessage = legacyInstallationReason + "."
+
+// ErrLegacy indicates that a legacy installation prevents ordinary publication.
+var ErrLegacy = errors.New(legacyInstallationReason)
 
 type legacyInstallationError struct {
 	first legacyCause
 	more  bool
 }
 
-func (*legacyInstallationError) Error() string { return migrate.LegacyInstallationMessage }
+func (*legacyInstallationError) Error() string { return LegacyInstallationMessage }
 
-func (*legacyInstallationError) Unwrap() error { return migrate.ErrLegacy }
+func (*legacyInstallationError) Unwrap() error { return ErrLegacy }
 
 type legacyCauseKind uint8
 
 const (
-	legacyHistory legacyCauseKind = iota + 1
-	legacyRegistry
+	legacyRegistry legacyCauseKind = iota + 1
 	legacyLauncher
 	legacyRuntime
 )
@@ -52,7 +58,6 @@ type legacyCause struct {
 	kind  legacyCauseKind
 	path  string
 	entry legacyPluginEntry
-	state migrate.HistoryState
 }
 
 type legacyPluginEntry struct {
@@ -96,8 +101,6 @@ func FormatLegacyCause(err error) (string, bool) {
 
 func (c legacyCause) describe() string {
 	switch c.kind {
-	case legacyHistory:
-		return fmt.Sprintf("migration history at %q is %s", c.path, c.state)
 	case legacyRegistry:
 		return c.entry.describe(c.path)
 	case legacyLauncher:
@@ -164,9 +167,6 @@ func CollectLegacyCauses(ctx context.Context, resolver paths.Resolver) []string 
 	if err == nil {
 		defer func() { _ = anchor.Close() }()
 		ctx = configanchor.With(ctx, anchor)
-		if cause, err := legacyHistoryVeto(ctx, anchor); err == nil && cause.kind != 0 {
-			out = append(out, cause.describe())
-		}
 	}
 	out = collectRegistryCauses(ctx, resolver, out)
 	if anchor == nil || ctx.Err() != nil || anchor.Check() != nil {

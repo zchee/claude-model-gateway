@@ -36,7 +36,6 @@ import (
 	doctordomain "github.com/zchee/claude-model-gateway/internal/doctor"
 	"github.com/zchee/claude-model-gateway/internal/install"
 	"github.com/zchee/claude-model-gateway/internal/jsonx"
-	"github.com/zchee/claude-model-gateway/internal/migrate"
 	"github.com/zchee/claude-model-gateway/internal/paths"
 	"github.com/zchee/claude-model-gateway/internal/pins"
 	"github.com/zchee/claude-model-gateway/internal/selfinstall"
@@ -432,11 +431,6 @@ func modeForBaseURL(base, defaultURL string) string {
 	}
 }
 
-// historyUnresolved reports whether doctor must avoid recommending direct settings edits.
-func (v legacyView) historyUnresolved() bool {
-	return v.historyErr != nil || v.history.State == migrate.HistoryUnfinished
-}
-
 func reportWiringAndLegacy(
 	logf func(string, ...any),
 	errf func(string, ...any),
@@ -540,8 +534,6 @@ func reportWiringAndLegacy(
 		case shadowedFileWiring != nil:
 		case legacy.node:
 			errf("model-gateway: ERROR: wiring is not configured%s", nodeRemedy)
-		case legacy.historyUnresolved():
-			errf("model-gateway: ERROR: wiring is not configured%s", historyRemedy)
 		default:
 			errf("model-gateway: ERROR: wiring is not configured. Run /model-gateway:model-gateway, then use its env --write-project command and restart Claude Code.")
 		}
@@ -561,10 +553,6 @@ func reportWiringAndLegacy(
 				if legacy.node && winner.source != "env" {
 					// Do not prescribe a Go settings write for a Node installation.
 					errf("model-gateway: ERROR: effective %s uses %s mode, but shadowed %s uses %s mode%s", strconv.Quote(effLoc), effectiveMode, strconv.Quote(shadLoc), shadowedMode, nodeRemedy)
-					break
-				}
-				if winner.source != "env" && legacy.historyUnresolved() {
-					errf("model-gateway: ERROR: effective %s uses %s mode, but shadowed %s uses %s mode%s", effLoc, effectiveMode, shadLoc, shadowedMode, historyRemedy)
 					break
 				}
 				var resolution string
@@ -601,9 +589,8 @@ func reportWiringAndLegacy(
 	return failed
 }
 
-// emitLegacyDiagnostics reports the hosts block and each legacy URL with its visibility. Unfinished or unreadable
-// history rules out settings changes regardless of the listener. The process environment's record keeps its shell
-// remedy for every holder.
+// emitLegacyDiagnostics reports the hosts block and each legacy URL with its visibility. The process
+// environment's record keeps its shell remedy for every holder.
 func emitLegacyDiagnostics(errf func(string, ...any), resolver paths.Resolver, store wiring.Store, legacy legacyView) bool {
 	findings, inspectErr := doctordomain.Inspect(resolver, store)
 	var hostsErr *fs.PathError
@@ -665,14 +652,12 @@ func emitLegacyDiagnostics(errf func(string, ...any), resolver paths.Resolver, s
 			scope = "user"
 		}
 		failed = true
-		action := migrationUnavailable
+		action := nodeAdvice
 		switch {
-		case legacy.historyUnresolved(), legacy.node && legacy.history.State == migrate.HistoryCommitted:
-			action = keepFilesAdvice
 		case !legacy.node:
-			errf("model-gateway: ERROR: legacy ANTHROPIC_BASE_URL in %s [%s]; use env --write-%s to replace it with the default URL, or env --remove to clear owned wiring. Before migration use the Node CLI after removing the hosts block.", u.File, state, scope)
+			errf("model-gateway: ERROR: legacy ANTHROPIC_BASE_URL in %s [%s]; use env --write-%s to replace it with the default URL, or env --remove to clear owned wiring.", u.File, state, scope)
 			continue
-		case legacy.beforeMigration() && legacy.script != "":
+		case legacy.script != "":
 			action = "Remove the hosts block first, then run node " + legacy.script + " env --write-" + scope + "."
 		}
 		errf("model-gateway: ERROR: legacy ANTHROPIC_BASE_URL in %s [%s]; remedy: %s", strconv.Quote(u.File), state, action)

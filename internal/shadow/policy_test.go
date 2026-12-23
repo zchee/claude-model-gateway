@@ -86,7 +86,6 @@ func TestAllowed(t *testing.T) {
 
 			// Commands that later phases register, and unknown names. A gate written as a deny list
 			// of today's commands admits these.
-			"error: migrate":         {argv: []string{"migrate"}, want: false},
 			"error: hook":            {argv: []string{"hook", "session-start"}, want: false},
 			"error: unknown command": {argv: []string{"restart"}, want: false},
 

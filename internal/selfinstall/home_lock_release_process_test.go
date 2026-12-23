@@ -83,7 +83,7 @@ const (
 	// hlrTWithdrawnUnderLock: the pinned Node command launcher appears under the lock at the same point, so that the
 	// repeated eligibility check refuses the home.
 	hlrTWithdrawnUnderLock
-	// hlrTCheckErrorUnderLock: history that cannot be read appears under the lock at the same point, so that the
+	// hlrTCheckErrorUnderLock: a command launcher that cannot be read appears under the lock at the same point, so that the
 	// repeated eligibility check fails with an error.
 	hlrTCheckErrorUnderLock
 	// hlrTNilOperation: the call is given no operation, which it refuses under the lock today.
@@ -154,7 +154,7 @@ func TestHomeLockReleasedDespiteInheritedDescriptor(t *testing.T) {
 			h := cpeTNewHome(t)
 			sandbox := hlrTSandbox(t, h)
 			if tt.exit == hlrTWithdrawnUnderLock || tt.exit == hlrTCheckErrorUnderLock {
-				// Only the legacy launcher or the migration history, not the directories that hold them, should
+				// Only the legacy launcher, not the directories that hold it, should
 				// appear under lock: a legacy gateway home that appears after the anchor observed the home is a
 				// topology change, which the anchor refuses before the check the row is about can run.
 				sinsTMkdir(t, filepath.Dir(h.gatewayHome), 0o700)
@@ -184,7 +184,9 @@ func TestHomeLockReleasedDespiteInheritedDescriptor(t *testing.T) {
 			case hlrTCheckErrorUnderLock:
 				resolver = hlrTGatedResolver(h, func() {
 					child = hlrTInherit(t, sandbox, h.home)
-					cpeTPlaceHistory(t, h.gatewayHome, cpeTInvalid)
+					if err := os.Mkdir(h.launcher, 0o700); err != nil {
+						t.Fatalf("fixture: put a directory at the launcher under the home lock: %v", err)
+					}
 					want = cpeTTree(t, h.root)
 				})
 			case hlrTNilOperation:
@@ -277,7 +279,7 @@ func TestHomeLockReleasedDespiteInheritedDescriptor(t *testing.T) {
 				if ran || err == nil {
 					t.Errorf("WithEligibleHome() = %v (ran %v); want the eligibility check's error without running the operation", err, ran)
 				}
-				h.checkInput(t, "WithEligibleHome() after the eligibility check failed under the lock", err, cpeTInputHistory)
+				h.checkInput(t, "WithEligibleHome() after the eligibility check failed under the lock", err, cpeTInputLauncher)
 			case hlrTNilOperation:
 				if err == nil || !strings.Contains(err.Error(), "missing operation") {
 					t.Errorf("WithEligibleHome() without an operation = %v; want its missing-operation error", err)

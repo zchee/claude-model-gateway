@@ -18,13 +18,12 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/zchee/claude-model-gateway/internal/migrate"
 	"github.com/zchee/claude-model-gateway/internal/selfinstall"
 )
 
 // IsCanonicalLegacyRefusal reports whether an error has exactly the canonical refusal text.
 func IsCanonicalLegacyRefusal(err error) bool {
-	return err != nil && err.Error() == migrate.LegacyInstallationMessage
+	return err != nil && err.Error() == selfinstall.LegacyInstallationMessage
 }
 
 // WriteLegacyRefusal writes the canonical refusal and its evaluated cause, if any. A false return leaves the caller
@@ -33,7 +32,7 @@ func WriteLegacyRefusal(w io.Writer, err error) bool {
 	if !IsCanonicalLegacyRefusal(err) {
 		return false
 	}
-	const line = migrate.LegacyInstallationMessage + "\n"
+	const line = selfinstall.LegacyInstallationMessage + "\n"
 	if n, err := io.WriteString(w, line); err != nil || n != len(line) {
 		return true
 	}

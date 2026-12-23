@@ -32,7 +32,6 @@ func TestShadowReportRejectsLegacyBeforeEvidence(t *testing.T) {
 	const (
 		report    = "report"
 		preflight = "preflight"
-		migrate   = "migrate"
 		pass      = "shadow report: PASS sessions=1 requests=3\n"
 	)
 	tests := map[string]struct {
@@ -42,7 +41,6 @@ func TestShadowReportRejectsLegacyBeforeEvidence(t *testing.T) {
 		wantCode          int
 		wantOut, wantErr  string
 	}{
-		"error: migrate does not inspect reserved override":                    {command: migrate, spelling: "public", wantCode: 1, wantErr: "model-gateway: command unavailable in shadow mode.\n"},
 		"success: independent report evaluates evidence":                       {command: report, wantOut: pass},
 		"success: report opens the admitted state without looking it up again": {command: report, observeOpen: true, wantOut: pass},
 		"success: report allows a separately chosen legacy descendant":         {command: report, spelling: "descendant", wantOut: pass},
@@ -123,9 +121,6 @@ func TestShadowReportRejectsLegacyBeforeEvidence(t *testing.T) {
 						return legacy, true
 					}
 				}
-				if tc.command == migrate && key != "MODEL_GATEWAY_SHADOW" {
-					t.Fatalf("shadow migrate read %s before refusing", key)
-				}
 				// These values are needed only to assemble preflight resources, never for admission.
 				switch key {
 				case "CODEX_GATEWAY_PORT", "CODEX_GATEWAY_WORKER_PORT", "CODEX_GATEWAY_PROXY_PORT":
@@ -160,9 +155,6 @@ func TestShadowReportRejectsLegacyBeforeEvidence(t *testing.T) {
 				}
 			}
 			argv := []string{"model-gateway", "shadow", tc.command}
-			if tc.command == migrate {
-				argv = []string{"model-gateway", "migrate", "--start"}
-			}
 			before := cliShadowTree(t, filepath.Dir(f.home))
 			var stdout, stderr bytes.Buffer
 			if code := cli.RunProcessContext(t.Context(), argv, nil, &stdout, &stderr, p); code != tc.wantCode {
@@ -175,9 +167,6 @@ func TestShadowReportRejectsLegacyBeforeEvidence(t *testing.T) {
 				t.Errorf("stderr (-want +got):\n%s", diff)
 			}
 			wantLookups, wantOpens := 1, 0
-			if tc.command == migrate {
-				wantLookups = 0
-			}
 			if tc.observeOpen {
 				wantOpens = 1
 			}

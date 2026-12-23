@@ -25,7 +25,6 @@ import (
 	"testing"
 
 	"github.com/zchee/claude-model-gateway/internal/configanchor"
-	"github.com/zchee/claude-model-gateway/internal/migrate"
 )
 
 // TestInitializeHomeRechecksEvidenceUnderHomeLock bootstraps the default directory of a home whose legacy directory
@@ -90,7 +89,7 @@ func TestInitializeHomeRechecksEvidenceUnderHomeLock(t *testing.T) {
 			}
 			_, statErr := os.Lstat(gateway)
 			if tt.residue {
-				if !errors.Is(err, migrate.ErrLegacy) {
+				if !errors.Is(err, ErrLegacy) {
 					t.Errorf("InitializeHome() = %v; want the legacy installation refusal", err)
 				}
 				if !errors.Is(statErr, fs.ErrNotExist) {

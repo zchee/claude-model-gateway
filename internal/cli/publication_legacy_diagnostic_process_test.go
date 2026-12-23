@@ -27,7 +27,6 @@ import (
 
 	gocmp "github.com/google/go-cmp/cmp"
 
-	"github.com/zchee/claude-model-gateway/internal/migrate"
 	"github.com/zchee/claude-model-gateway/internal/paths"
 	"github.com/zchee/claude-model-gateway/internal/selfinstall"
 )
@@ -62,7 +61,7 @@ func TestFatalDiagnosticsForWrappedLegacyPublication(t *testing.T) {
 				}
 				return nil
 			})
-			if !errors.Is(err, migrate.ErrLegacy) {
+			if !errors.Is(err, selfinstall.ErrLegacy) {
 				t.Fatalf("PublishCommand() = %v; want a wrapped legacy refusal", err)
 			}
 			var stderr bytes.Buffer

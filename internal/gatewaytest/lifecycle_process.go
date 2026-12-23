@@ -115,15 +115,6 @@ var (
 // cmd.Err: a construction error other than the preparation marker is refused, and the runner
 // clears that marker before Start. The launcher itself logs nothing, so no shell authentication
 // value is recorded.
-//
-// The vectors of the migration rehearsal need identities that the Environment does not record yet,
-// so each is refused before process creation until the rehearsal fixture records it: the copied
-// Node with the old CLI and start, stop, or remote-control disable --confirm; the verified Go
-// executable with setup, setup --preserve-wiring, or migrate with one of --start, --keep-stopped or
-// --rollback followed by --sessions-closed; the settings readiness gate of the stable launcher and
-// the copied sandbox shell with -c and the pinned readiness string, whose earlier deadline is 35
-// seconds; and the copied sandbox shell with -c and either verified manifest string, whose limit is
-// 10 seconds.
 func (env Environment) RunLifecycleFixture(cmd *exec.Cmd) error {
 	if cmd == nil || len(cmd.Args) == 0 || !filepath.IsAbs(cmd.Path) || cmd.Args[0] != cmd.Path {
 		return ErrRealClaude

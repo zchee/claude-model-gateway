@@ -29,7 +29,6 @@ import (
 	"github.com/zchee/claude-model-gateway/internal/configanchor"
 	"github.com/zchee/claude-model-gateway/internal/launch"
 	"github.com/zchee/claude-model-gateway/internal/lifecycle"
-	"github.com/zchee/claude-model-gateway/internal/migrate"
 	"github.com/zchee/claude-model-gateway/internal/ownership"
 	"github.com/zchee/claude-model-gateway/internal/paths"
 	"github.com/zchee/claude-model-gateway/internal/selfinstall"
@@ -151,7 +150,7 @@ func TestLinkedLaunchRechecksLegacyAfterCwdPreparation(t *testing.T) {
 				if !planted {
 					t.Fatalf("launch = %v before reaching both generation and working-directory preparation; the residue was never planted", err)
 				}
-				if !errors.Is(err, migrate.ErrLegacy) || *reaped != 0 {
+				if !errors.Is(err, selfinstall.ErrLegacy) || *reaped != 0 {
 					t.Errorf("launch after late residue = %v, %d children; want legacy refusal and no child", err, *reaped)
 				}
 				configLinkAbsent(t, logPath)

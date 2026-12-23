@@ -32,7 +32,6 @@ import (
 	"github.com/zchee/claude-model-gateway/internal/cli/readinessgate"
 	"github.com/zchee/claude-model-gateway/internal/gatewaytest"
 	"github.com/zchee/claude-model-gateway/internal/launch"
-	"github.com/zchee/claude-model-gateway/internal/migrate"
 	"github.com/zchee/claude-model-gateway/internal/selfinstall"
 	"github.com/zchee/claude-model-gateway/internal/shimstate"
 	"github.com/zchee/claude-model-gateway/internal/wiring"
@@ -100,12 +99,12 @@ func TestReadinessRefusalGuidance(t *testing.T) {
 				Recover: func(ctx context.Context, call cmdctx.Call) (launch.Outcome, error) {
 					got.Recover++
 					if tc.bare {
-						return launch.Outcome{}, fmt.Errorf("%w.", migrate.ErrLegacy)
+						return launch.Outcome{}, fmt.Errorf("%w.", selfinstall.ErrLegacy)
 					}
 					if tc.joined {
 						setupCliTWriteFile(t, filepath.Join(legacy, "guardian.pid.json"), "{malformed\n", 0o600)
 						refusal := selfinstall.CheckLegacy(ctx, call.Paths)
-						if !errors.Is(refusal, migrate.ErrLegacy) {
+						if !errors.Is(refusal, selfinstall.ErrLegacy) {
 							t.Fatalf("fixture: recovery did not observe a legacy refusal: %v", refusal)
 						}
 						return launch.Outcome{}, errors.Join(errors.New(releaseFailure), refusal)

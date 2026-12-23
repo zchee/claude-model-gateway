@@ -27,7 +27,6 @@ import (
 	gocmp "github.com/google/go-cmp/cmp"
 
 	"github.com/zchee/claude-model-gateway/internal/cli/cmdctx"
-	"github.com/zchee/claude-model-gateway/internal/migrate"
 	"github.com/zchee/claude-model-gateway/internal/paths"
 	"github.com/zchee/claude-model-gateway/internal/selfinstall"
 )
@@ -68,14 +67,14 @@ func TestLegacyRefusalBoundary(t *testing.T) {
 			w := refusalBoundaryWriter{firstError: tc.firstError, short: tc.short}
 			var checked []string
 			t.Cleanup(selfinstall.ObserveLegacyInstallPathsForTest(func(path string) {
-				const line = migrate.LegacyInstallationMessage + "\n"
+				const line = selfinstall.LegacyInstallationMessage + "\n"
 				if w.out.String() != line {
 					t.Errorf("lookup ran before the complete first line: %q", w.out.String())
 				}
 				checked = append(checked, path)
 			}))
 			err = selfinstall.CheckLegacy(t.Context(), resolver)
-			if !errors.Is(err, migrate.ErrLegacy) || err.Error() != migrate.LegacyInstallationMessage {
+			if !errors.Is(err, selfinstall.ErrLegacy) || err.Error() != selfinstall.LegacyInstallationMessage {
 				t.Fatalf("admission = %v; want evaluated refusal", err)
 			}
 			if len(checked) != 0 {
@@ -90,7 +89,7 @@ func TestLegacyRefusalBoundary(t *testing.T) {
 			if !cmdctx.WriteLegacyRefusal(&w, err) {
 				t.Fatal("the boundary declined a canonical refusal")
 			}
-			const firstLine = migrate.LegacyInstallationMessage + "\n"
+			const firstLine = selfinstall.LegacyInstallationMessage + "\n"
 			want, writes := firstLine, 1
 			var wantPaths []string
 			switch {
