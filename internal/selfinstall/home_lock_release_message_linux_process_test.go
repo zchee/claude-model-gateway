@@ -32,14 +32,10 @@ import (
 // hlrmTReleasePrefix starts the report of a failed release of the publication lock; the home follows it.
 const hlrmTReleasePrefix = "cannot release model-gateway publication at "
 
-// hlrmTBogusEntry names an entry of the migration root that is not a journal. The eligibility check lists the root and
-// refuses such a name before it reads anything else, so the check fails with hlrmTBogusCause.
-const hlrmTBogusEntry = "not-a-journal"
+// hlrmTNotFileCause is the cause the eligibility check reports for a directory named as the command launcher.
+const hlrmTNotFileCause = "not a linked regular file"
 
-// hlrmTBogusCause is the cause the eligibility check reports for hlrmTBogusEntry.
-const hlrmTBogusCause = `migration root entry "not-a-journal" is not a journal named by a valid UTC timestamp`
-
-// hlrmTVerifyOp is the operation the eligibility check's own path error names before the gateway home.
+// hlrmTVerifyOp is the operation the eligibility check's own path error names before the launcher.
 const hlrmTVerifyOp = "verify"
 
 var errHlrmTOperation = errors.New("operation failed under the publication lock")
@@ -100,8 +96,8 @@ func TestHomeLockReleaseFailureText(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			h := cpeTNewHome(t)
 			if tt.exit == hlrmTCheckErrorUnderLock {
-				// Keep the configuration mapping fixed; only the malformed history may appear under lock.
-				for _, dir := range []string{filepath.Dir(h.gatewayHome), h.gatewayHome, filepath.Join(h.gatewayHome, "migration")} {
+				// Keep the configuration mapping fixed; only the unusable launcher may appear under lock.
+				for _, dir := range []string{filepath.Dir(h.gatewayHome), h.gatewayHome} {
 					sinsTMkdir(t, dir, 0o700)
 				}
 			}
@@ -119,7 +115,7 @@ func TestHomeLockReleaseFailureText(t *testing.T) {
 				case hlrmTCancelUnderLock:
 					cancel()
 				case hlrmTCheckErrorUnderLock:
-					fixtureErr = hlrmTPlaceBogusEntry(h.gatewayHome)
+					fixtureErr = hlrmTPlaceUnusableLauncher(h.gatewayHome)
 				}
 			})
 			ran := false
@@ -151,7 +147,7 @@ func TestHomeLockReleaseFailureText(t *testing.T) {
 			case hlrmTCancelUnderLock:
 				want = release + "\n" + context.Canceled.Error()
 			case hlrmTCheckErrorUnderLock:
-				want = release + "\n" + hlrmTVerifyOp + " " + h.gatewayHome + ": " + hlrmTBogusCause
+				want = release + "\n" + hlrmTVerifyOp + " " + h.launcher + ": " + hlrmTNotFileCause
 			}
 			if err == nil {
 				t.Fatalf("WithEligibleHome() with a failing unlock = nil; want the error %q", want)
@@ -190,7 +186,7 @@ func TestHomeLockReleaseFailureText(t *testing.T) {
 				if verifyErr.Err != nil {
 					got.Err = verifyErr.Err.Error()
 				}
-				wantFacts := hlrmTPathFacts{Op: hlrmTVerifyOp, Path: h.gatewayHome, HasErr: true, Err: hlrmTBogusCause}
+				wantFacts := hlrmTPathFacts{Op: hlrmTVerifyOp, Path: h.launcher, HasErr: true, Err: hlrmTNotFileCause}
 				if diff := gocmp.Diff(wantFacts, got); diff != "" {
 					t.Fatalf("the path error in the second branch of WithEligibleHome() differs from the eligibility check's (-want +got):\n%s", diff)
 				}
@@ -254,7 +250,7 @@ func hlrmTSwapLock(t *testing.T, home string) error {
 	return nil
 }
 
-// hlrmTPlaceBogusEntry creates only hlrmTBogusEntry in the existing migration root of gatewayHome.
-func hlrmTPlaceBogusEntry(gatewayHome string) error {
-	return os.Mkdir(filepath.Join(gatewayHome, "migration", hlrmTBogusEntry), 0o700)
+// hlrmTPlaceUnusableLauncher creates a directory where the command launcher would be.
+func hlrmTPlaceUnusableLauncher(gatewayHome string) error {
+	return os.Mkdir(filepath.Join(gatewayHome, "model-gateway.js"), 0o700)
 }

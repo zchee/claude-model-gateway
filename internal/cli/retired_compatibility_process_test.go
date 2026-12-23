@@ -222,7 +222,7 @@ func TestEnsureRepairsRegisteredNodeFormReadinessWithoutCompatibilityFiles(t *te
 					t.Fatalf("decode %s: %v", path, err)
 				}
 				for _, event := range []string{"SessionStart", "UserPromptSubmit"} {
-					if !hookMigrateTHasExecHook(got.Hooks, event, stable) {
+					if !hookCLITHasExecHook(got.Hooks, event, stable) {
 						t.Errorf("%s %s missing stable readiness hook: %s", path, event, raw)
 					}
 				}

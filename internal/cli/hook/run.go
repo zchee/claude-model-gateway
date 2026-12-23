@@ -22,7 +22,7 @@ import (
 
 	"github.com/zchee/claude-model-gateway/internal/cli/cmdctx"
 	"github.com/zchee/claude-model-gateway/internal/configanchor"
-	"github.com/zchee/claude-model-gateway/internal/migrate"
+	"github.com/zchee/claude-model-gateway/internal/selfinstall"
 )
 
 // AnchorChangedDiagnostic is the stderr line for a changed configuration anchor during session start.
@@ -45,9 +45,9 @@ func Run(ctx context.Context, args []string, check func(context.Context) (string
 	if err == nil {
 		return 0
 	}
-	if errors.Is(err, migrate.ErrLegacy) {
+	if errors.Is(err, selfinstall.ErrLegacy) {
 		if !cmdctx.WriteLegacyRefusal(stderr, err) {
-			_, _ = io.WriteString(stderr, migrate.LegacyInstallationMessage+"\n")
+			_, _ = io.WriteString(stderr, selfinstall.LegacyInstallationMessage+"\n")
 		}
 		return 1
 	}

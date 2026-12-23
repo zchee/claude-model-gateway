@@ -409,10 +409,10 @@ func TestDoctorNativeRowsAreNotPolicyDifferences(t *testing.T) {
 	}
 }
 
-func TestDoctorPreMigrationLegacyShim(t *testing.T) {
+func TestDoctorUnlistedModelLegacyShim(t *testing.T) {
 	const (
 		legacyProxyBody   = `{"object":"list","data":[{"id":"google-ai/gemini-4-carbon","display_name":"google-ai/gemini-4-carbon (google-ai)"}]}`
-		legacyListingBody = `{"object":"list","data":[{"id":"claude-gpt-6-astra[1m]"},{"id":"claude-legacy/pre-migration-only[1m]"}]}`
+		legacyListingBody = `{"object":"list","data":[{"id":"claude-gpt-6-astra[1m]"},{"id":"claude-legacy/unlisted-only[1m]"}]}`
 		legacyHealthBody  = `{"ok":true,"version":"0.56.3","supervisorVersion":"0.56.3","models":1,"proxyRecovery":true}`
 	)
 
@@ -433,7 +433,7 @@ func TestDoctorPreMigrationLegacyShim(t *testing.T) {
 		wantLogLines []string
 		wantErrLines []string
 	}{
-		"error: pre-migration legacy home with proxy-down still exits one": {
+		"error: legacy home with proxy-down still exits one": {
 			opts: docCliTOptions{
 				proxyModelsBody:     legacyProxyBody,
 				listingHealthBody:   legacyHealthBody,
@@ -461,7 +461,7 @@ func TestDoctorPreMigrationLegacyShim(t *testing.T) {
 				"Codex readiness: serving-version-mismatch",
 			},
 			wantErrLines: []string{
-				"model-gateway: FAIL: live shim model ids differ from policy; missing: none; extra: claude-legacy/pre-migration-only[1m]. Restart the shim through the normal ensure/setup path, then restart Claude Code sessions so the picker re-discovers.",
+				"model-gateway: FAIL: live shim model ids differ from policy; missing: none; extra: claude-legacy/unlisted-only[1m]. Restart the shim through the normal ensure/setup path, then restart Claude Code sessions so the picker re-discovers.",
 			},
 		},
 	}

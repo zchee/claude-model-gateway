@@ -46,10 +46,9 @@ func TestDoctorNodeServingVersionAlone(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			// Use the same health document in both rows except for its two version fields.
 			world := docLstTArrange(t, docLstTScene{
-				kind:    docLstTNodeSplit,
-				journal: docLstTNoJournal,
-				health:  strings.ReplaceAll(docLstTStaleHealth, docLstTQ(docLstTStaleVersion), docLstTQ(tt.version)),
-				models:  docLstTMatchingListing,
+				kind:   docLstTNodeSplit,
+				health: strings.ReplaceAll(docLstTStaleHealth, docLstTQ(docLstTStaleVersion), docLstTQ(tt.version)),
+				models: docLstTMatchingListing,
 			})
 			listing := world.f.listing
 			healthBefore := listing.count("GET /healthz")

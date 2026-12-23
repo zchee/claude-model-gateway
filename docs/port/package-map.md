@@ -4,7 +4,7 @@ This page shows how the Go port is organized: what each package does, which Node
 is. Read it top to bottom once; after that, use the index at the end to go from a Node file to its Go packages.
 
 The daily-use scope is the owner's macOS, where `$HOME/.claude` is a symlink; the planned switch from Node to Go is not offered.
-See [Landed and parked work (port plan §1.5)](model-gateway-go-port.md#15-remaining-scope-daily-use-and-one-switch).
+See [Landed and parked work (port plan §1.5)](model-gateway-go-port.md#15-remaining-scope-daily-use).
 
 The plan (`model-gateway-go-port.md`, section 3.2 and the phase table) is the authority for the mapping and the
 phases. The status marks here are a snapshot of `main` at `1788a845`, checked on 2026-12-09, with the
@@ -47,9 +47,7 @@ message content.
 | 🔜 | Not started; the phase column says when |
 
 Phases: 0 foundations, 1 pure logic, 2 worker, 3 supervisor and process layer, 4 command line and settings,
-5 packaging, migration and shadow mode, 6 rehearsal and cutover. Phases 0 to 5, the phase 6 rehearsal, and the
-[cutover runbook](cutover-runbook.md) are on `main`. The rehearsal gate and live shadow soak are parked;
-no switch procedure is signed or offered.
+5 packaging and shadow mode. All are on `main`. The live shadow soak is parked.
 
 ## 1. The request path (worker)
 
@@ -139,12 +137,11 @@ How the gateway writes itself into Claude Code's settings and keeps its own file
 
 | Package | What it does | Replaces | Phase | Status |
 |---|---|---|---|---|
-| `migrate`, `cli/migrate` | Switches a home from the Node gateway to the Go one, with a journal and a rollback | new | 5 | ✅ |
 | `shadow`, `cli/shadow` | `shadow preflight` validates proposed resources and `shadow report` evaluates existing evidence; neither serves. With `MODEL_GATEWAY_SHADOW=1`, the root refuses `serve-shim`, `serve-worker`, `stop`, `status` and `doctor` before accessing gateway state. | new | 5 | ✅ |
 | `plugin/`, `.claude-plugin/marketplace.json` | The Claude Code plugin and its marketplace entry (not Go) | the Node plugin | 5 | ✅ |
 
 Not ported: `lib/remote-control.js`. The Go version never writes the hosts file. It only detects, read-only, the hosts
-block the Node version manages, in `doctor` and in the migration check.
+block the Node version manages, in `doctor`.
 
 ## 8. Test support
 
@@ -153,9 +150,8 @@ block the Node version manages, in `doctor` and in the migration check.
 | `venue` | Refuses to run a test binary on a machine that runs a real gateway | 0 | ✅ |
 | `gatewaytest` | Gives tests an isolated home, environment and child processes | 0 | ✅ |
 | `cli/linked_config_commands_process_test.go`, `cli/linked_config_guards_process_test.go`, `cli/linked_config_identity_process_test.go` | Check linked-home commands, path refusals and identity changes | 4, 5 | ✅ |
-| `cli/linked_config_migrate_start_process_test.go` | Checks migration with a real supervisor and worker on direct and linked homes | 5 | ✅ |
 | `test/conformance/` | Runs the same cases against the Node gateway and the Go binary (not a Go package); the phase 5 gate recorded 251 passing cases. | 2–5 | ✅ |
-| `tools/paritycheck`, `tools/migrationevidence` | Check parity mappings and test evidence; collect and verify migration rehearsal evidence. | 0–6 | ✅ |
+| `tools/paritycheck` | Check parity mappings and test evidence. | 0–5 | ✅ |
 | `tools/lintvenue`, `tools/envdoc` | Check test venue guards and generate the environment-variable reference. | 0–5 | ✅ |
 
 ## Index: from a Node file to its Go packages

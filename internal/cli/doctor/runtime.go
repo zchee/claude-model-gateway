@@ -433,15 +433,15 @@ func reportProxyProviders(
 	}
 }
 
-// withoutGoCommands replaces the Go gateway's restart and setup sentences with the migration availability notice.
+// withoutGoCommands replaces the Go gateway's restart and setup sentences with the advice to keep the Node plugin.
 // The provider's own sign-in and server guidance remains applicable to the Node gateway.
 func withoutGoCommands(description, stableCmd string) string {
 	command := "`\"" + stableCmd + "\""
 	restart := "restart the gateway: " + command + " stop`, then " + command + " start`."
 	return strings.NewReplacer(
-		", then "+restart, ". "+migrationUnavailable,
-		" Then "+restart, " "+migrationUnavailable,
-		"Run "+command+" setup`.", migrationUnavailable,
+		", then "+restart, ". "+nodeAdvice,
+		" Then "+restart, " "+nodeAdvice,
+		"Run "+command+" setup`.", nodeAdvice,
 	).Replace(description)
 }
 

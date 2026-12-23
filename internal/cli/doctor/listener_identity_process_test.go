@@ -107,29 +107,22 @@ const (
 	docLstTStartingHealth = `{"ok":false,"version":"1.2.3"}`
 	// docLstTLegacyListing advertises a Codex model under its undecorated id, which the installed policy advertises
 	// as claude-gpt-6-astra[1m], and one id the installed policy does not have at all.
-	docLstTLegacyListing = `{"object":"list","data":[{"id":"claude-gpt-6-astra"},{"id":"claude-legacy/pre-migration-only[1m]"}]}`
+	docLstTLegacyListing = `{"object":"list","data":[{"id":"claude-gpt-6-astra"},{"id":"claude-legacy/unlisted-only[1m]"}]}`
 	// docLstTMatchingListing advertises exactly the installed policy's gateway ids.
 	docLstTMatchingListing = `{"object":"list","data":[{"id":"claude-gpt-6-astra[1m]"}]}`
 	// docLstTMissingID is the installed policy's id that docLstTLegacyListing lacks; docLstTExtraID is an id it has
 	// that the installed policy does not.
 	docLstTMissingID = "claude-gpt-6-astra[1m]"
-	docLstTExtraID   = "claude-legacy/pre-migration-only[1m]"
+	docLstTExtraID   = "claude-legacy/unlisted-only[1m]"
 	// docLstTUndecoratedID is docLstTLegacyListing's id that the installed policy advertises only as docLstTMissingID.
 	docLstTUndecoratedID = "claude-gpt-6-astra"
 )
 
-// The records the doctor contract spells out for a proven legacy Node listener and for the journal, without prefix or
-// final full stop.
+// The records the doctor contract spells out for a proven legacy Node listener, without prefix or final full stop.
 const (
-	docLstTNodeNoJournal     = "legacy-node; " + docLstTRemedyText
-	docLstTNodeUnfinished    = "legacy-node blocks unfinished migration"
-	docLstTNodeCommitted     = "legacy-node unexpected after Go commit"
-	docLstTNodeRolledBack    = "legacy-node; rollback complete; " + docLstTRemedyText
-	docLstTVersionNA         = "installed Go serving-version comparison: not applicable to legacy-node"
-	docLstTPolicyNA          = "live shim model ids: not applicable to legacy-node"
-	docLstTJournalForward    = "migration journal: forward, pending install" + docLstTRemedy + docLstTKeepFilesAdvice
-	docLstTJournalReverse    = "migration journal: rollback, pending restore" + docLstTRemedy + docLstTKeepFilesAdvice
-	docLstTJournalRolledBack = "migration journal: rolled back"
+	docLstTNodeAllowance = "legacy-node; " + docLstTRemedyText
+	docLstTVersionNA     = "installed Go serving-version comparison: not applicable to legacy-node"
+	docLstTPolicyNA      = "live shim model ids: not applicable to legacy-node"
 )
 
 // Today's records of the live listing comparison: a match, and the start of an unavailable listing.
@@ -699,28 +692,9 @@ const (
 	docLstTVacant docLstTKind = "vacant"
 )
 
-// docLstTJournal is the migration history a row places.
-type docLstTJournal string
-
-const (
-	docLstTNoJournal  docLstTJournal = "no-journal"
-	docLstTForward    docLstTJournal = "forward-unfinished"
-	docLstTReverse    docLstTJournal = "reverse-unfinished"
-	docLstTCommitted  docLstTJournal = "committed"
-	docLstTRolledBack docLstTJournal = "rolled-back"
-	docLstTInvalid    docLstTJournal = "invalid"
-	// docLstTUnreadable makes the migration root a regular file.
-	docLstTUnreadable docLstTJournal = "unreadable"
-	// docLstTAmbiguous is an older journal left unfinished followed by a later committed one.
-	docLstTAmbiguous docLstTJournal = "ambiguous"
-)
-
 // docLstTScene is what a row arranges before doctor runs.
 type docLstTScene struct {
-	kind    docLstTKind
-	journal docLstTJournal
-	// historyInState places the journal below the runtime state directory instead of the legacy directory.
-	historyInState bool
+	kind docLstTKind
 	// health and models are the /healthz body and the /v1/models body of the listener doctor reads the listing on;
 	// an empty models answers 503. docLstTSceneOf fills them from the kind.
 	health string
@@ -731,9 +705,9 @@ type docLstTScene struct {
 	legacyRegistry bool
 }
 
-// docLstTSceneOf returns the scene of kind and journal with the listener documents the kind is defined by.
-func docLstTSceneOf(kind docLstTKind, journal docLstTJournal) docLstTScene {
-	s := docLstTScene{kind: kind, journal: journal, health: docLstTCurrentHealth}
+// docLstTSceneOf returns the scene of kind with the listener documents the kind is defined by.
+func docLstTSceneOf(kind docLstTKind) docLstTScene {
+	s := docLstTScene{kind: kind, health: docLstTCurrentHealth}
 	switch kind {
 	case docLstTNodeSame, docLstTNodeSameWorker, docLstTNodeSplit, docLstTGoStale, docLstTInconclusive:
 		s.health, s.models = docLstTStaleHealth, docLstTLegacyListing
@@ -747,7 +721,6 @@ func docLstTSceneOf(kind docLstTKind, journal docLstTJournal) docLstTScene {
 type docLstTWorld struct {
 	f           *docCliTFixture
 	kind        docLstTKind
-	journal     docLstTJournal
 	publicPort  string
 	listingPort string
 	holderPID   int
@@ -764,7 +737,7 @@ type docLstTWorld struct {
 
 // docLstTArrange builds the fixture, gives the call a TMPDIR inside its home, puts the scene's holder on the public
 // port, proves with the ownership package that the holder is what the row says it is (and, when the listing is read
-// on another port, who holds that port), wires the project to the public port and places the journal. For an owned
+// on another port, who holds that port) and wires the project to the public port. For an owned
 // supervisor the guardian record's decimal mirror is then removed, so that any repair of it shows in the inventory.
 func docLstTArrange(t *testing.T, s docLstTScene) *docLstTWorld {
 	t.Helper()
@@ -781,7 +754,7 @@ func docLstTArrange(t *testing.T, s docLstTScene) *docLstTWorld {
 		t.Fatalf("fixture error: create the call's TMPDIR: %v", err)
 	}
 	f.env["TMPDIR"] = tmp
-	w := &docLstTWorld{f: f, kind: s.kind, journal: s.journal, scene: s, listingPort: f.listing.port, stableCmd: filepath.Join(f.gatewayHome, "bin", "claude-model-gateway")}
+	w := &docLstTWorld{f: f, kind: s.kind, scene: s, listingPort: f.listing.port, stableCmd: filepath.Join(f.gatewayHome, "bin", "claude-model-gateway")}
 	// Only an owned supervisor is classified against the real state root, whose guardian record decides it; every
 	// other holder is classified against an empty root, so that the proof creates nothing in the home.
 	storeRoot := docLstTEmptyRoot(t)
@@ -839,11 +812,6 @@ func docLstTArrange(t *testing.T, s docLstTScene) *docLstTWorld {
 		}
 	}
 	docCliTWriteFile(t, f.localSettingsPath(), docCliTSettingsJSON(w.publicURL()), 0o600)
-	historyRoot := f.legacyHome
-	if s.historyInState {
-		historyRoot = f.stateDir
-	}
-	docLstTPlaceJournal(t, historyRoot, s.journal)
 	if s.legacyRegistry {
 		docLstTPlaceLegacyRegistry(t, f)
 	}
@@ -1003,150 +971,6 @@ func (w *docLstTWorld) releaseHolder(t *testing.T) error {
 		}
 	}
 	return nil
-}
-
-// Journal fixtures. The item descriptors and events are those of the migration reader's own accepted fixtures,
-// copied byte for byte; nothing here interprets a journal, it is only placed where the history reader looks.
-var (
-	docLstTStableBefore   = strings.Repeat("a", 64)
-	docLstTStableAfter    = strings.Repeat("b", 64)
-	docLstTLauncherBefore = strings.Repeat("c", 64)
-	docLstTLauncherAfter  = strings.Repeat("d", 64)
-	docLstTUpdaterAfter   = strings.Repeat("e", 64)
-	docLstTSettingsBefore = strings.Repeat("f", 64)
-	docLstTSettingsAfter  = strings.Repeat("1", 64)
-)
-
-// docLstTEmptyDigest is the SHA-256 of zero bytes.
-const docLstTEmptyDigest = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-
-// docLstTManifest is a keep-stopped manifest: a stable binary replaced in place, a launcher rewritten, an updater
-// created, a settings file reached through a symlink and an empty stop marker kept as it was.
-var docLstTManifest = `{"schema":1,"endState":"keep-stopped","oldCLI":"/home/u/.npm-global/lib/node_modules/model-gateway/cli.js","projectDir":"/home/u/work/project","items":[` +
-	`{"id":1,"role":"stable","path":"/home/u/.claude/model-gateway/bin/model-gateway","target":"/home/u/.claude/model-gateway/bin/model-gateway","link":null,"aliases":[],"linkGroup":0,"before":{"kind":"regular","mode":493,"sha256":"` + docLstTStableBefore + `"},"after":{"kind":"regular","mode":493,"sha256":"` + docLstTStableAfter + `"}},` +
-	`{"id":2,"role":"launcher","path":"/home/u/.claude/model-gateway/model-gateway.js","target":"/home/u/.claude/model-gateway/model-gateway.js","link":null,"aliases":[],"linkGroup":0,"before":{"kind":"regular","mode":384,"sha256":"` + docLstTLauncherBefore + `"},"after":{"kind":"regular","mode":384,"sha256":"` + docLstTLauncherAfter + `"}},` +
-	`{"id":3,"role":"updater","path":"/home/u/.claude/model-gateway/update.js","target":"/home/u/.claude/model-gateway/update.js","link":null,"aliases":[],"linkGroup":0,"before":{"kind":"absent","mode":0,"sha256":null},"after":{"kind":"regular","mode":384,"sha256":"` + docLstTUpdaterAfter + `"}},` +
-	`{"id":4,"role":"settings","path":"/home/u/.claude/settings.json","target":"/home/u/dotfiles/claude/settings.json","link":"../dotfiles/claude/settings.json","aliases":[],"linkGroup":0,"before":{"kind":"regular","mode":420,"sha256":"` + docLstTSettingsBefore + `"},"after":{"kind":"regular","mode":420,"sha256":"` + docLstTSettingsAfter + `"}},` +
-	`{"id":5,"role":"marker","path":"/home/u/.local/state/model-gateway/intentionally-stopped.json","target":"/home/u/.local/state/model-gateway/intentionally-stopped.json","link":null,"aliases":[],"linkGroup":0,"before":{"kind":"regular","mode":384,"sha256":"` + docLstTEmptyDigest + `"},"after":{"kind":"regular","mode":384,"sha256":"` + docLstTEmptyDigest + `"}}` +
-	"]}\n"
-
-// docLstTEvent is one events.jsonl record; an empty digest is written as null.
-type docLstTEvent struct {
-	seq        int
-	action, op string
-	item       int
-	pre, post  string
-}
-
-// docLstTForwardEvents is a complete keep-stopped forward migration: every item in manifest order, then the commit.
-var docLstTForwardEvents = []docLstTEvent{
-	{1, "intent", "install", 1, docLstTStableBefore, docLstTStableAfter},
-	{2, "done", "install", 1, docLstTStableBefore, docLstTStableAfter},
-	{3, "intent", "publish", 2, docLstTLauncherBefore, docLstTLauncherAfter},
-	{4, "done", "publish", 2, docLstTLauncherBefore, docLstTLauncherAfter},
-	{5, "intent", "publish", 3, "", docLstTUpdaterAfter},
-	{6, "done", "publish", 3, "", docLstTUpdaterAfter},
-	{7, "intent", "settings", 4, docLstTSettingsBefore, docLstTSettingsAfter},
-	{8, "done", "settings", 4, docLstTSettingsBefore, docLstTSettingsAfter},
-	{9, "intent", "marker", 5, docLstTEmptyDigest, docLstTEmptyDigest},
-	{10, "done", "marker", 5, docLstTEmptyDigest, docLstTEmptyDigest},
-	{11, "intent", "commit", 0, "", ""},
-	{12, "done", "commit", 0, "", ""},
-}
-
-// docLstTRollbackEvents continues docLstTForwardEvents with an operator reverse: one restore per effected item in
-// reverse order, then the terminal pair.
-var docLstTRollbackEvents = []docLstTEvent{
-	{13, "intent", "reverse", 0, "", ""},
-	{14, "done", "reverse", 0, "", ""},
-	{15, "intent", "restore", 5, docLstTEmptyDigest, docLstTEmptyDigest},
-	{16, "done", "restore", 5, docLstTEmptyDigest, docLstTEmptyDigest},
-	{17, "intent", "restore", 4, docLstTSettingsAfter, docLstTSettingsBefore},
-	{18, "done", "restore", 4, docLstTSettingsAfter, docLstTSettingsBefore},
-	{19, "intent", "restore", 3, docLstTUpdaterAfter, ""},
-	{20, "done", "restore", 3, docLstTUpdaterAfter, ""},
-	{21, "intent", "restore", 2, docLstTLauncherAfter, docLstTLauncherBefore},
-	{22, "done", "restore", 2, docLstTLauncherAfter, docLstTLauncherBefore},
-	{23, "intent", "restore", 1, docLstTStableAfter, docLstTStableBefore},
-	{24, "done", "restore", 1, docLstTStableAfter, docLstTStableBefore},
-	{25, "intent", "rolled-back", 0, "", ""},
-	{26, "done", "rolled-back", 0, "", ""},
-}
-
-// Published journal names, oldest first; each is a valid UTC timestamp.
-const (
-	docLstTOlderJournalName = "20261101T000000.000000001Z"
-	docLstTJournalName      = "20261128T060000.000000001Z"
-)
-
-func docLstTNullable(s string) string {
-	if s == "" {
-		return "null"
-	}
-	return `"` + s + `"`
-}
-
-func docLstTEvents(events ...docLstTEvent) string {
-	var b strings.Builder
-	for _, e := range events {
-		fmt.Fprintf(&b, `{"seq":%d,"action":"%s","op":"%s","item":%d,"pre":%s,"post":%s,"generation":null}`+"\n",
-			e.seq, e.action, e.op, e.item, docLstTNullable(e.pre), docLstTNullable(e.post))
-	}
-	return b.String()
-}
-
-// docLstTPlaceJournal publishes the history kind in the migration root below root:
-//   - forward-unfinished: the stable binary's install intent is open (phase forward, pending install);
-//   - reverse-unfinished: a committed migration whose operator reverse has an open restore of the stop marker
-//     (phase rollback, pending restore);
-//   - committed and rolled-back: the complete forward log and the complete reverse log;
-//   - invalid: a manifest cut in half;
-//   - unreadable: the migration root is a regular file;
-//   - ambiguous: an older journal whose install intent is open, followed by a later committed journal.
-func docLstTPlaceJournal(t *testing.T, root string, kind docLstTJournal) {
-	t.Helper()
-	migration := filepath.Join(root, "migration")
-	place := func(name, manifest, events string) {
-		dir := filepath.Join(migration, name)
-		for _, d := range []string{migration, dir} {
-			if err := os.Mkdir(d, 0o700); err != nil && (d != migration || !errors.Is(err, fs.ErrExist)) {
-				t.Fatalf("fixture error: create %s: %v", d, err)
-			}
-			// The creation mask may have removed bits; the history reader requires exactly these.
-			if err := os.Chmod(d, 0o700); err != nil {
-				t.Fatalf("fixture error: chmod %s: %v", d, err)
-			}
-		}
-		for file, data := range map[string]string{"manifest.json": manifest, "events.jsonl": events} {
-			p := filepath.Join(dir, file)
-			if err := os.WriteFile(p, []byte(data), 0o600); err != nil {
-				t.Fatalf("fixture error: write %s: %v", p, err)
-			}
-			if err := os.Chmod(p, 0o600); err != nil {
-				t.Fatalf("fixture error: chmod %s: %v", p, err)
-			}
-		}
-	}
-	switch kind {
-	case docLstTNoJournal:
-	case docLstTForward:
-		place(docLstTJournalName, docLstTManifest, docLstTEvents(docLstTForwardEvents[0]))
-	case docLstTReverse:
-		place(docLstTJournalName, docLstTManifest, docLstTEvents(slices.Concat(docLstTForwardEvents, docLstTRollbackEvents[:3])...))
-	case docLstTCommitted:
-		place(docLstTJournalName, docLstTManifest, docLstTEvents(docLstTForwardEvents...))
-	case docLstTRolledBack:
-		place(docLstTJournalName, docLstTManifest, docLstTEvents(slices.Concat(docLstTForwardEvents, docLstTRollbackEvents)...))
-	case docLstTInvalid:
-		place(docLstTJournalName, docLstTManifest[:len(docLstTManifest)/2], "")
-	case docLstTUnreadable:
-		docCliTWriteFile(t, migration, "not a directory\n", 0o600)
-	case docLstTAmbiguous:
-		place(docLstTOlderJournalName, docLstTManifest, docLstTEvents(docLstTForwardEvents[0]))
-		place(docLstTJournalName, docLstTManifest, docLstTEvents(docLstTForwardEvents...))
-	default:
-		t.Fatalf("fixture error: unknown journal kind %q", kind)
-	}
 }
 
 // docLstTPlaceLegacyRegistry records this plugin as an installed plugin, which a publisher reads as a legacy
@@ -1531,27 +1355,13 @@ func docLstTOpaqueUnavailable(line string) bool {
 
 // The separator and the one action of every Node-path diagnostic that ends in a remedy.
 const (
-	docLstTRemedy          = "; remedy: "
-	docLstTRemedyText      = "Migration is unavailable; keep using the Node plugin."
-	docLstTKeepFilesAdvice = docLstTRemedyText + " Leave the files unchanged and inspect the migration history."
-	docLstTErrorPrefix     = "model-gateway: ERROR: "
+	docLstTRemedy      = "; remedy: "
+	docLstTRemedyText  = "Keep using the Node plugin."
+	docLstTErrorPrefix = "model-gateway: ERROR: "
 )
-
-// The four literal stems of a claim that a legacy Node listener is incompatible with the migration history. Every
-// line that starts with one must be the complete record of the fixture's branch and phase.
-const (
-	docLstTStemUnfinished      = "model-gateway: ERROR: legacy-node blocks unfinished migration"
-	docLstTStemCommitted       = "model-gateway: ERROR: legacy-node unexpected after Go commit"
-	docLstTStemSplitUnfinished = "model-gateway: ERROR: legacy-node is incompatible with the unfinished migration"
-	docLstTStemSplitCommitted  = "model-gateway: ERROR: legacy-node conflicts with the Go commit"
-)
-
-var docLstTStems = [...]string{docLstTStemUnfinished, docLstTStemCommitted, docLstTStemSplitUnfinished, docLstTStemSplitCommitted}
 
 // The literal heads of the other record families the rows compare.
 const (
-	docLstTHeadHistory      = "model-gateway: ERROR: cannot read migration history in "
-	docLstTHeadCompanion    = "model-gateway: ERROR: legacy-node on :"
 	docLstTHeadPinInventory = "model-gateway: ERROR: cannot read registered project pin inventory in "
 	docLstTHeadVersion      = "model-gateway: VERSION MISMATCH: "
 	docLstTHeadPolicyFail   = "model-gateway: FAIL: live shim model ids differ from policy;"
@@ -1596,9 +1406,7 @@ type docLstTURL struct {
 // docLstTFacts are the values a row's expectations are built from: what the fixture placed and which holder it proved,
 // never what doctor printed.
 type docLstTFacts struct {
-	kind           docLstTKind
-	journal        docLstTJournal
-	historyInState bool
+	kind docLstTKind
 	// health and models are the documents of the listener the listing is read on.
 	health, models string
 	gatewayHome    string
@@ -1669,7 +1477,7 @@ func (x docLstTFacts) policyDifference() (missing, extra string) {
 	switch x.models {
 	case docLstTLegacyListing:
 		return docLstTMissingID, docLstTUndecoratedID + ", " + docLstTExtraID
-	case docLstTPreMigrationListing:
+	case docLstTUnlistedListing:
 		return "none", docLstTExtraID
 	}
 	return "", ""
@@ -1683,81 +1491,6 @@ func (x docLstTFacts) policyFailRecord() string {
 		return docLstTHeadPolicyFail + " missing: " + docLstTQ(missing) + "; extra: " + docLstTQ(extra) + docLstTRemedy + docLstTRemedyText
 	}
 	return docLstTHeadPolicyFail + " missing: " + missing + "; extra: " + extra + ". Restart the shim through the normal ensure/setup path, then restart Claude Code sessions so the picker re-discovers."
-}
-
-// direction is the split incompatibility's phase slot of an unfinished journal.
-func (x docLstTFacts) direction() string {
-	if x.journal == docLstTReverse {
-		return "reverse"
-	}
-	return "forward"
-}
-
-// incompatibility is the complete record of a proven Node listener incompatible with the history, or "".
-func (x docLstTFacts) incompatibility() string {
-	if !x.node() {
-		return ""
-	}
-	unfinished := x.journal == docLstTForward || x.journal == docLstTReverse
-	var finding string
-	switch {
-	case x.kind == docLstTNodeSplit && unfinished:
-		finding = docLstTStemSplitUnfinished + " (" + x.direction() + ")"
-	case x.kind == docLstTNodeSplit && x.journal == docLstTCommitted:
-		finding = docLstTStemSplitCommitted
-	case unfinished:
-		finding = docLstTErrorPrefix + docLstTNodeUnfinished
-	case x.journal == docLstTCommitted:
-		finding = docLstTErrorPrefix + docLstTNodeCommitted
-	default:
-		return ""
-	}
-	return finding + docLstTRemedy + docLstTKeepFilesAdvice
-}
-
-// incompatibilityFamilies are the four stems: each holds the expected record once when it starts with that stem, and
-// nothing otherwise.
-func (x docLstTFacts) incompatibilityFamilies() []docLstTFamily {
-	want := x.incompatibility()
-	var out []docLstTFamily
-	for _, stem := range docLstTStems {
-		out = append(out, docLstTOneIf(want != "" && strings.HasPrefix(want, stem), "incompatibility "+strconv.Quote(stem), stem, docLstTErr, want))
-	}
-	return out
-}
-
-// historyPath is the path the shared history record names, and whether the fixture's history is one doctor cannot
-// use: the journal directory of an invalid manifest, the migration root when it is unreadable or its journals are
-// ambiguous. A history below an overridden state directory is not the install home's.
-func (x docLstTFacts) historyPath() (string, bool) {
-	if x.historyInState {
-		return "", false
-	}
-	switch x.journal {
-	case docLstTInvalid:
-		return filepath.Join(x.gatewayHome, "migration", docLstTJournalName), true
-	case docLstTUnreadable, docLstTAmbiguous:
-		return filepath.Join(x.gatewayHome, "migration"), true
-	}
-	return "", false
-}
-
-// companionRecord is the Node listener's additional record beside the shared one when the migration root is
-// unreadable.
-func (x docLstTFacts) companionRecord() string {
-	return docLstTHeadCompanion + x.publicPort + " while the migration history cannot be read" + docLstTRemedy + docLstTKeepFilesAdvice
-}
-
-// historyFamilies are the shared history record, exactly once with the fixture's path and a nonempty opaque cause when
-// the history cannot be used and never otherwise, and the Node companion, only on a Node listener with an unreadable
-// migration root.
-func (x docLstTFacts) historyFamilies() []docLstTFamily {
-	h := docLstTNone("history", docLstTHeadHistory, docLstTErr)
-	if path, ok := x.historyPath(); ok {
-		h.check = docLstTCauseRecord(docLstTHeadHistory, path, ": ", ". Inspect the history before retrying.")
-		h.want = 1
-	}
-	return []docLstTFamily{h, docLstTOneIf(x.node() && x.journal == docLstTUnreadable && !x.historyInState, "node history companion", docLstTHeadCompanion, docLstTErr, x.companionRecord())}
 }
 
 // holderRecord is the one record that names the public holder, selected by the holder the row proved: this install's
@@ -1806,7 +1539,7 @@ type docLstTCell struct {
 	code int
 	// node requires the records of a proven legacy Node listener; otherwise every Node record is forbidden.
 	node bool
-	// waived requires the no-journal or rollback allowance and the two not-applicable records, and forbids the version
+	// waived requires the Node allowance and the two not-applicable records, and forbids the version
 	// and policy verdicts; otherwise all three are forbidden.
 	waived bool
 	// versionFail requires the serving-version failure record, and forbids it otherwise.
@@ -1814,11 +1547,6 @@ type docLstTCell struct {
 	// policyFail requires the policy failure record with the fixture's exact missing and extra ids, and forbids it
 	// otherwise.
 	policyFail bool
-	// journal is the history the cell placed: an unfinished one requires its journal record, and an invalid,
-	// unreadable or ambiguous one requires the shared history record.
-	journal docLstTJournal
-	// rolledBackStatus requires the completed-rollback journal record.
-	rolledBackStatus bool
 	// splitNote requires the split attribution record.
 	splitNote bool
 	ensure    docLstTEnsure
@@ -1878,10 +1606,6 @@ const docLstTEnsureRequired docLstTEnsure = 1
 
 // comparisonFamilies are the records of the two installed-Go comparisons and of the Node allowance.
 func (x docLstTFacts) comparisonFamilies(c docLstTCell) []docLstTFamily {
-	allowance := docLstTNodeNoJournal
-	if x.journal == docLstTRolledBack {
-		allowance = docLstTNodeRolledBack
-	}
 	policy := docLstTNone("policy record", docLstTHeadPolicy, docLstTLog)
 	switch {
 	case c.policyFail:
@@ -1895,7 +1619,7 @@ func (x docLstTFacts) comparisonFamilies(c docLstTCell) []docLstTFamily {
 		policy.records, policy.want = []string{docLstTPolicyPass}, 1
 	}
 	return []docLstTFamily{
-		docLstTOneIf(c.waived, "node allowance", docLstTHeadAllowance, docLstTLog, allowance),
+		docLstTOneIf(c.waived, "node allowance", docLstTHeadAllowance, docLstTLog, docLstTNodeAllowance),
 		docLstTOneIf(c.waived, "version waiver", docLstTHeadVersionNA, docLstTLog, docLstTVersionNA),
 		docLstTOneIf(c.versionFail, "version verdict", docLstTHeadVersion, docLstTLog, x.versionRecord()),
 		docLstTOneIf(c.policyFail, "policy failure", docLstTHeadPolicyFail, docLstTErr, x.policyFailRecord()),
@@ -1932,8 +1656,7 @@ func (x docLstTFacts) wiringFamilies(c docLstTCell) []docLstTFamily {
 }
 
 // urlRecord is a legacy URL finding. The process environment's (a finding with no file) keeps its shell remedy on
-// every holder. A file's is, on a Node listener before a migration (no journal or a completed rollback)
-// with the Node settings command of its scope, in other history with read-only advice, and on any other holder
+// every holder. A file's is, on a Node listener, the Node settings command of its scope, and on any other holder
 // today's line.
 func (x docLstTFacts) urlRecord(u docLstTURL) string {
 	if u.file == "" {
@@ -1942,10 +1665,7 @@ func (x docLstTFacts) urlRecord(u docLstTURL) string {
 	if !x.node() {
 		return docCliTLegacyFileRemedy(u.file, u.visibility, u.scope)
 	}
-	action := docLstTKeepFilesAdvice
-	if x.journal == docLstTNoJournal || x.journal == docLstTRolledBack {
-		action = "Remove the hosts block first, then run node " + docLstTShellQuote(x.script()) + " env --write-" + u.scope + "."
-	}
+	action := "Remove the hosts block first, then run node " + docLstTShellQuote(x.script()) + " env --write-" + u.scope + "."
 	return docLstTHeadURL + docLstTQ(u.file) + " [" + u.visibility + "]" + docLstTRemedy + action
 }
 
@@ -2002,36 +1722,10 @@ func (x docLstTFacts) nodeAdviceFamilies(c docLstTCell) []docLstTFamily {
 	}
 }
 
-// journalLines are the journal records: the unfinished journal's record or the completed rollback's record when the
-// cell requires it, and none of the others, which never stand in for it.
-func (x docLstTFacts) journalLines(c docLstTCell) (present, absent []docLstTLine) {
-	want := ""
-	switch {
-	case c.journal == docLstTForward:
-		want = docLstTJournalForward
-	case c.journal == docLstTReverse:
-		want = docLstTJournalReverse
-	case c.rolledBackStatus:
-		want = docLstTJournalRolledBack
-	}
-	for _, r := range [...]string{docLstTJournalForward, docLstTJournalReverse, docLstTJournalRolledBack} {
-		switch {
-		case r == want:
-			present = append(present, docLstTLine{docLstTLog, r})
-		case r == docLstTJournalRolledBack && x.journal == docLstTRolledBack:
-			// A completed rollback under another holder may be reported; the cell does not require it.
-		default:
-			absent = append(absent, docLstTLine{docLstTLog, r})
-		}
-	}
-	return present, absent
-}
-
 // expect is everything one cell requires of doctor's run on this fixture.
 func (x docLstTFacts) expect(c docLstTCell) docLstTExpect {
 	e := docLstTExpect{code: c.code}
-	e.present, e.absent = x.journalLines(c)
-	e.families = slices.Concat(x.holderFamilies(), x.incompatibilityFamilies(), x.historyFamilies(), x.comparisonFamilies(c), x.wiringFamilies(c), x.nodeAdviceFamilies(c))
+	e.families = slices.Concat(x.holderFamilies(), x.comparisonFamilies(c), x.wiringFamilies(c), x.nodeAdviceFamilies(c))
 	if x.kind == docLstTForeign && c.holderNamed {
 		e.present = append(e.present, docLstTLine{docLstTLog, x.otherInstallRecord()})
 	}
@@ -2059,22 +1753,20 @@ func (x docLstTFacts) expect(c docLstTCell) docLstTExpect {
 // facts are the row's facts: the scene it arranged and the holder it proved.
 func (w *docLstTWorld) facts() docLstTFacts {
 	return docLstTFacts{
-		kind:           w.kind,
-		journal:        w.journal,
-		historyInState: w.scene.historyInState,
-		health:         w.scene.health,
-		models:         w.scene.models,
-		gatewayHome:    w.f.legacyHome,
-		stableCmd:      w.stableCmd,
-		publicPort:     w.publicPort,
-		listingPort:    w.listingPort,
-		holderPID:      w.holderPID,
-		otherRoot:      filepath.Join(w.f.root, "other", "model-gateway"),
-		localSettings:  w.f.localSettingsPath(),
-		hostsFile:      w.f.hostsFile,
-		hold:           w.hold,
-		holdObserved:   w.holdObserved,
-		holdExpires:    w.holdExpires,
+		kind:          w.kind,
+		health:        w.scene.health,
+		models:        w.scene.models,
+		gatewayHome:   w.f.legacyHome,
+		stableCmd:     w.stableCmd,
+		publicPort:    w.publicPort,
+		listingPort:   w.listingPort,
+		holderPID:     w.holderPID,
+		otherRoot:     filepath.Join(w.f.root, "other", "model-gateway"),
+		localSettings: w.f.localSettingsPath(),
+		hostsFile:     w.f.hostsFile,
+		hold:          w.hold,
+		holdObserved:  w.holdObserved,
+		holdExpires:   w.holdExpires,
 	}
 }
 
@@ -2147,66 +1839,40 @@ func docLstTPublishStaleGuardian(t *testing.T, w *docLstTWorld) {
 	}
 }
 
-// TestDoctorIdentifiesHolderIndependentlyOfJournal checks that doctor decides who holds the public port from the
-// listener alone, never from the journal, the plugin registry, a version string or a health body. A stale owned
-// supervisor, another install's Node gateway and an unidentified occupant, each answering with an old version and a
-// listing the installed policy does not have, are judged as today whatever the journal or the registry says: both
-// differences fail with today's records, and the version record names the stable binary's ensure. An unidentified
-// occupant whose health body claims to be a Node gateway is not one. This install's Node gateway whose listing is read
-// on an uncorrelated port is the Node listener but keeps both comparisons, in their Node records, with the split
-// attribution. Nothing here is waived, and nothing is treated as pre-migration because the publisher is not eligible.
-func TestDoctorIdentifiesHolderIndependentlyOfJournal(t *testing.T) {
+// TestDoctorIdentifiesHolder checks that doctor decides who holds the public port from the listener alone, never from
+// the plugin registry, a version string or a health body. A stale owned supervisor, another install's Node gateway and
+// an unidentified occupant, each answering with an old version and a listing the installed policy does not have, are
+// judged as today whatever the registry says: both differences fail with today's records, and the version record names
+// the stable binary's ensure. An unidentified occupant whose health body claims to be a Node gateway is not one. This
+// install's Node gateway whose listing is read on an uncorrelated port is the Node listener but keeps both
+// comparisons, in their Node records, with the split attribution. Nothing here is waived.
+func TestDoctorIdentifiesHolder(t *testing.T) {
 	stale := docLstTCell{code: 1, versionFail: true, policyFail: true, ensure: docLstTEnsureRequired}
 	tests := map[string]struct {
 		scene docLstTScene
 		want  docLstTCell
 	}{
-		"error: stale owned supervisor with an unfinished forward journal is judged as today": {
-			scene: docLstTScene{kind: docLstTGoStale, journal: docLstTForward, legacyRegistry: true},
-			want:  docLstTCell{code: 1, versionFail: true, policyFail: true, ensure: docLstTEnsureRequired, journal: docLstTForward},
-		},
-		"error: stale owned supervisor with an unfinished reverse journal is judged as today": {
-			scene: docLstTScene{kind: docLstTGoStale, journal: docLstTReverse, legacyRegistry: true},
-			want:  docLstTCell{code: 1, versionFail: true, policyFail: true, ensure: docLstTEnsureRequired, journal: docLstTReverse},
-		},
-		"error: stale owned supervisor after a completed rollback is judged as today": {
-			scene: docLstTScene{kind: docLstTGoStale, journal: docLstTRolledBack, legacyRegistry: true},
-			want:  docLstTCell{code: 1, versionFail: true, policyFail: true, ensure: docLstTEnsureRequired, rolledBackStatus: true},
-		},
-		"error: stale owned supervisor beside a legacy registry entry and no journal is judged as today": {
-			scene: docLstTScene{kind: docLstTGoStale, journal: docLstTNoJournal, legacyRegistry: true},
+		"error: stale owned supervisor beside a legacy registry entry is judged as today": {
+			scene: docLstTScene{kind: docLstTGoStale, legacyRegistry: true},
 			want:  stale,
 		},
-		"error: another install's node gateway with an old listing and no journal is judged as today": {
-			scene: docLstTScene{kind: docLstTForeign, journal: docLstTNoJournal, legacyRegistry: true},
-			want:  docLstTCell{code: 1, versionFail: true, policyFail: true, ensure: docLstTEnsureRequired, holderNamed: true},
-		},
-		"error: another install's node gateway after a completed rollback is judged as today": {
-			scene: docLstTScene{kind: docLstTForeign, journal: docLstTRolledBack, legacyRegistry: true},
+		"error: another install's node gateway with an old listing is judged as today": {
+			scene: docLstTScene{kind: docLstTForeign, legacyRegistry: true},
 			want:  docLstTCell{code: 1, versionFail: true, policyFail: true, ensure: docLstTEnsureRequired, holderNamed: true},
 		},
 		"error: unidentified occupant answering with an old version beside a legacy registry entry gets no exemption": {
-			scene: docLstTScene{kind: docLstTUnknown, journal: docLstTNoJournal, legacyRegistry: true},
-			want:  docLstTCell{code: 1, versionFail: true, policyFail: true, ensure: docLstTEnsureRequired, holderNamed: true},
-		},
-		"error: unidentified occupant answering with an old version after a completed rollback gets no exemption": {
-			scene: docLstTScene{kind: docLstTUnknown, journal: docLstTRolledBack, legacyRegistry: true},
+			scene: docLstTScene{kind: docLstTUnknown, legacyRegistry: true},
 			want:  docLstTCell{code: 1, versionFail: true, policyFail: true, ensure: docLstTEnsureRequired, holderNamed: true},
 		},
 		"error: unidentified occupant whose health claims to be a legacy node gateway is not one": {
 			scene: docLstTScene{
-				kind:    docLstTUnknown,
-				journal: docLstTNoJournal,
-				health:  `{"ok":true,"version":"1.2.3","supervisorVersion":"1.2.3","models":12,"proxyRecovery":true,"runtime":"node","owner":"legacy-node","gateway":"model-gateway.js"}`,
+				kind:   docLstTUnknown,
+				health: `{"ok":true,"version":"1.2.3","supervisorVersion":"1.2.3","models":12,"proxyRecovery":true,"runtime":"node","owner":"legacy-node","gateway":"model-gateway.js"}`,
 			},
 			want: docLstTCell{code: 1, policyFail: true, holderNamed: true},
 		},
-		"error: legacy node with its listing read on an uncorrelated port and no journal keeps the go comparisons": {
-			scene: docLstTScene{kind: docLstTNodeSplit, journal: docLstTNoJournal, legacyRegistry: true},
-			want:  docLstTCell{code: 1, node: true, versionFail: true, policyFail: true, splitNote: true},
-		},
-		"error: legacy node with its listing read on an uncorrelated port after a completed rollback keeps the go comparisons": {
-			scene: docLstTScene{kind: docLstTNodeSplit, journal: docLstTRolledBack, legacyRegistry: true},
+		"error: legacy node with its listing read on an uncorrelated port keeps the go comparisons": {
+			scene: docLstTScene{kind: docLstTNodeSplit, legacyRegistry: true},
 			want:  docLstTCell{code: 1, node: true, versionFail: true, policyFail: true, splitNote: true},
 		},
 	}
@@ -2230,37 +1896,16 @@ func TestDoctorIdentifiesHolderIndependentlyOfJournal(t *testing.T) {
 	}
 }
 
-// TestDoctorLegacyNodeDiagnosticText checks the exact records the doctor contract gives a proven legacy Node listener
-// for each journal state, with the exit code of that cell, the two waived comparisons and the allowance, and the
-// unfinished-journal record, which does not depend on the holder.
+// TestDoctorLegacyNodeDiagnosticText checks the exact records the doctor contract gives a proven legacy Node listener:
+// the exit code, the two waived comparisons and the allowance.
 func TestDoctorLegacyNodeDiagnosticText(t *testing.T) {
 	tests := map[string]struct {
 		scene docLstTScene
 		want  docLstTCell
 	}{
-		"success: legacy node with no journal advises keeping the Node plugin and waives the two go comparisons": {
-			scene: docLstTSceneOf(docLstTNodeSame, docLstTNoJournal),
+		"success: legacy node advises keeping the Node plugin and waives the two go comparisons": {
+			scene: docLstTSceneOf(docLstTNodeSame),
 			want:  docLstTCell{code: 0, node: true, waived: true},
-		},
-		"error: legacy node with an unfinished forward journal blocks it and names the journal phase": {
-			scene: docLstTSceneOf(docLstTNodeSame, docLstTForward),
-			want:  docLstTCell{code: 1, node: true, versionFail: true, policyFail: true, journal: docLstTForward},
-		},
-		"error: legacy node with an unfinished reverse journal blocks it and names the journal phase": {
-			scene: docLstTSceneOf(docLstTNodeSame, docLstTReverse),
-			want:  docLstTCell{code: 1, node: true, versionFail: true, policyFail: true, journal: docLstTReverse},
-		},
-		"error: legacy node after a go commit is unexpected": {
-			scene: docLstTSceneOf(docLstTNodeSame, docLstTCommitted),
-			want:  docLstTCell{code: 1, node: true, versionFail: true, policyFail: true},
-		},
-		"success: legacy node after a completed rollback advises keeping the Node plugin and waives the two go comparisons": {
-			scene: docLstTSceneOf(docLstTNodeSame, docLstTRolledBack),
-			want:  docLstTCell{code: 0, node: true, waived: true},
-		},
-		"success: owned go supervisor with an unfinished forward journal names the journal phase": {
-			scene: docLstTSceneOf(docLstTGoReady, docLstTForward),
-			want:  docLstTCell{code: 0, journal: docLstTForward},
 		},
 	}
 	for name, tt := range tests {
@@ -2275,20 +1920,19 @@ func TestDoctorLegacyNodeDiagnosticText(t *testing.T) {
 	}
 }
 
-// docLstTLegacyProxyBody is the proxy listing of the pre-migration home of TestDoctorPreMigrationLegacyShim: one
+// docLstTLegacyProxyBody is the proxy listing of the legacy home of TestDoctorUnlistedModelLegacyShim: one
 // google-ai route.
 const docLstTLegacyProxyBody = `{"object":"list","data":[{"id":"google-ai/gemini-4-carbon","display_name":"google-ai/gemini-4-carbon (google-ai)"}]}`
 
-// docLstTPreMigrationListing is that home's live listing: one policy id and one id the policy does not have.
-const docLstTPreMigrationListing = `{"object":"list","data":[{"id":"claude-gpt-6-astra[1m]"},{"id":"claude-legacy/pre-migration-only[1m]"}]}`
+// docLstTUnlistedListing is that home's live listing: one policy id and one id the policy does not have.
+const docLstTUnlistedListing = `{"object":"list","data":[{"id":"claude-gpt-6-astra[1m]"},{"id":"claude-legacy/unlisted-only[1m]"}]}`
 
-// TestDoctorPreMigrationLegacyNodeShim holds the pre-migration home row of TestDoctorPreMigrationLegacyShim, moved
+// TestDoctorUnlistedModelLegacyNodeShim holds the legacy home row of TestDoctorUnlistedModelLegacyShim, moved
 // here so that it runs with this file's inventory and TMPDIR, and its counterpart on a proven legacy Node listener.
 // On the stock fixture's unidentified holder, beside a legacy registry entry, a 0.56.3 shim and a listing with an id
 // the policy does not have fail as today. On this install's Node gateway serving the same, on its own public port,
-// with no journal, both comparisons are not applicable, only Node records are given and the selected readiness line
-// is not required.
-func TestDoctorPreMigrationLegacyNodeShim(t *testing.T) {
+// both comparisons are not applicable, only Node records are given and the selected readiness line is not required.
+func TestDoctorUnlistedModelLegacyNodeShim(t *testing.T) {
 	tests := map[string]struct {
 		scene docLstTScene
 		want  docLstTCell
@@ -2298,21 +1942,19 @@ func TestDoctorPreMigrationLegacyNodeShim(t *testing.T) {
 		"error: legacy registry home whose unidentified holder serves a stale 0.56.3 shim and older models gets no exemption": {
 			scene: docLstTScene{
 				kind:           docLstTUnknown,
-				journal:        docLstTNoJournal,
 				health:         docLstTStaleHealth,
-				models:         docLstTPreMigrationListing,
+				models:         docLstTUnlistedListing,
 				opts:           docCliTOptions{proxyModelsBody: docLstTLegacyProxyBody},
 				legacyRegistry: true,
 			},
 			want:  docLstTCell{code: 1, versionFail: true, policyFail: true, ensure: docLstTEnsureRequired, holderNamed: true},
 			lines: []string{"Codex readiness: serving-version-mismatch", "serving shim version: " + docLstTStaleVersion},
 		},
-		"success: pre-migration legacy node home with stale 0.56.3 shim serving older models exits zero": {
+		"success: legacy node home with stale 0.56.3 shim serving older models exits zero": {
 			scene: docLstTScene{
 				kind:           docLstTNodeSame,
-				journal:        docLstTNoJournal,
 				health:         docLstTStaleHealth,
-				models:         docLstTPreMigrationListing,
+				models:         docLstTUnlistedListing,
 				opts:           docCliTOptions{proxyModelsBody: docLstTLegacyProxyBody},
 				legacyRegistry: true,
 			},
@@ -2375,8 +2017,8 @@ func TestDoctorSampledNodeListenerIsReadOnce(t *testing.T) {
 		scene        docLstTScene
 		wantRequests map[string]int
 	}{
-		"success: legacy node with no journal is sampled once and its report keeps its section order": {
-			scene:        docLstTSceneOf(docLstTNodeSame, docLstTNoJournal),
+		"success: legacy node is sampled once and its report keeps its section order": {
+			scene:        docLstTSceneOf(docLstTNodeSame),
 			wantRequests: map[string]int{"GET /healthz": 1, "GET /v1/models": 1},
 		},
 	}
@@ -2456,7 +2098,7 @@ const (
 )
 
 // TestDoctorReportsLegacyInstallationResidue checks the reports the plan's doctor paragraph lists beside the
-// listener and the journal: a launcher that is not the trampoline, and legacy hook strings in the user settings, the
+// listener: a launcher that is not the trampoline, and legacy hook strings in the user settings, the
 // current project and registered projects, with the statement that unregistered projects cannot be checked. Each is
 // information on an otherwise healthy home (the stock fixture's holder, judged as today), so the exit code stays 0.
 // The complete set of launcher findings is one record per pinned Node launcher placed, and none for the publisher's
@@ -2510,7 +2152,7 @@ func TestDoctorReportsLegacyInstallationResidue(t *testing.T) {
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			w := docLstTArrange(t, docLstTSceneOf(docLstTUnknown, docLstTNoJournal))
+			w := docLstTArrange(t, docLstTSceneOf(docLstTUnknown))
 			var reported []string
 			var retired []docLstTLine
 			for i, kind := range tt.launchers {
@@ -2575,7 +2217,7 @@ func TestDoctorDistinguishesNodeInstallationFromGoReadiness(t *testing.T) {
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			scene := docLstTSceneOf(tt.kind, docLstTNoJournal)
+			scene := docLstTSceneOf(tt.kind)
 			// Both builds read the healthy proxy from the same S; the Node listener answers the same
 			// health version as Go, so ownership rather than proxy availability or version decides attribution.
 			scene.opts.stateDirOverride = true
@@ -2620,7 +2262,7 @@ func TestStatusDistinguishesNodeHealthFromGoReadiness(t *testing.T) {
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			scene := docLstTSceneOf(tt.kind, docLstTNoJournal)
+			scene := docLstTSceneOf(tt.kind)
 			scene.health = docLstTCurrentHealth
 			scene.opts.stateDirOverride = true
 			w := docLstTArrange(t, scene)
@@ -2682,64 +2324,17 @@ func docLstTAssertReadinessAttribution(t *testing.T, w *docLstTWorld, res docLst
 	}
 }
 
-// TestDoctorMigrationHistoryDiagnostics checks that doctor reads migration history only from the legacy directory,
-// not the Go default or an override. An unreadable migration root
-// and an older unfinished journal followed by a later one fail with the shared history record, which names the
-// migration root, an opaque cause and the inspect-before-retry clause.
-func TestDoctorMigrationHistoryDiagnostics(t *testing.T) {
-	tests := map[string]struct {
-		scene docLstTScene
-		want  docLstTCell
-	}{
-		"success: an unfinished journal in the install home is reported when the state directory is overridden": {
-			scene: docLstTScene{kind: docLstTUnknown, journal: docLstTForward, health: docLstTCurrentHealth, opts: docCliTOptions{stateDirOverride: true}},
-			want:  docLstTCell{code: 0, journal: docLstTForward},
-		},
-		"error: an invalid journal in the install home fails when the state directory is overridden": {
-			scene: docLstTScene{kind: docLstTUnknown, journal: docLstTInvalid, health: docLstTCurrentHealth, opts: docCliTOptions{stateDirOverride: true}},
-			want:  docLstTCell{code: 1, journal: docLstTInvalid},
-		},
-		"success: an invalid journal below the default Go root is not the history": {
-			scene: docLstTScene{kind: docLstTUnknown, journal: docLstTInvalid, historyInState: true, health: docLstTCurrentHealth},
-			want:  docLstTCell{code: 0},
-		},
-		"success: an invalid journal below the overridden state directory is not the history": {
-			scene: docLstTScene{kind: docLstTUnknown, journal: docLstTInvalid, historyInState: true, health: docLstTCurrentHealth, opts: docCliTOptions{stateDirOverride: true}},
-			want:  docLstTCell{code: 0},
-		},
-		"error: an unreadable migration root fails with the history diagnostic": {
-			scene: docLstTScene{kind: docLstTUnknown, journal: docLstTUnreadable, health: docLstTCurrentHealth},
-			want:  docLstTCell{code: 1, journal: docLstTUnreadable},
-		},
-		"error: an older unfinished journal followed by a later committed one fails with the history diagnostic": {
-			scene: docLstTScene{kind: docLstTUnknown, journal: docLstTAmbiguous, health: docLstTCurrentHealth},
-			want:  docLstTCell{code: 1, journal: docLstTAmbiguous},
-		},
-	}
-	for name, tt := range tests {
-		t.Run(name, func(t *testing.T) {
-			w := docLstTArrange(t, tt.scene)
-			res, ok := w.run(t)
-			if !ok {
-				return
-			}
-			w.checkCell(t, res, tt.want)
-		})
-	}
-}
-
-// docLstTControlFacts are the literal facts of the oracle controls: the holder kind and history the control names, an
+// docLstTControlFacts are the literal facts of the oracle controls: the holder kind the control names, an
 // install home at /fixture (so the Node script is /fixture/bin/model-gateway.js), the public port 18764, the listing
 // port 18799 on a split listener, and process 4242, except on an inconclusive sample, which observes no holder process
 // (PID 0), as the process fixture records it.
-func docLstTControlFacts(kind docLstTKind, journal docLstTJournal) docLstTFacts {
+func docLstTControlFacts(kind docLstTKind) docLstTFacts {
 	pid := 4242
 	if kind == docLstTInconclusive {
 		pid = 0
 	}
 	return docLstTFacts{
 		kind:          kind,
-		journal:       journal,
 		health:        docLstTStaleHealth,
 		models:        docLstTLegacyListing,
 		gatewayHome:   "/fixture",
@@ -2778,19 +2373,10 @@ const (
 	docLstTCtlOther    = "/fixture/other/.claude/settings.json"
 	docLstTCtlHook     = `node "/fixture/model-gateway.js" readiness-gate`
 	docLstTCtlNotice   = "legacy hook strings: unregistered projects cannot be checked"
-	docLstTCtlHistory  = `model-gateway: ERROR: cannot read migration history in "/fixture/migration/20261128T060000.000000001Z": "manifest truncated". Inspect the history before retrying.`
-	docLstTCtlRootH    = `model-gateway: ERROR: cannot read migration history in "/fixture/migration": "not a directory". Inspect the history before retrying.`
 	docLstTCtlBlocked  = `model-gateway: ERROR: Codex upstream-blocked (HTTP 403 since "2026-12-03T00:00:00.000Z"): "organization disabled"; remedy: `
-	docLstTCtlSplitFwd = `model-gateway: ERROR: legacy-node is incompatible with the unfinished migration (forward); remedy: ` + docLstTKeepFilesAdvice
-	docLstTCtlSplitRev = `model-gateway: ERROR: legacy-node is incompatible with the unfinished migration (reverse); remedy: ` + docLstTKeepFilesAdvice
-	docLstTCtlSplitCom = `model-gateway: ERROR: legacy-node conflicts with the Go commit; remedy: ` + docLstTKeepFilesAdvice
-	docLstTCtlSameCom  = `model-gateway: ERROR: legacy-node unexpected after Go commit; remedy: ` + docLstTKeepFilesAdvice
-	docLstTCtlSameFwd  = `model-gateway: ERROR: legacy-node blocks unfinished migration; remedy: ` + docLstTKeepFilesAdvice
-	docLstTCtlRootNode = `model-gateway: ERROR: legacy-node on :18764 while the migration history cannot be read; remedy: ` + docLstTKeepFilesAdvice
-	docLstTCtlTopical  = "legacy-node information after Go commit: follow the offline migration runbook."
-	docLstTCtlMode     = `model-gateway: ERROR: effective "project settings.local.json" uses default mode, but shadowed "user settings.json" uses legacy mode; remedy: Migration is unavailable; keep using the Node plugin.`
-	docLstTCtlUnreg    = `model-gateway: wired-but-unregistered project in "/fixture/.claude/settings.local.json"; remedy: Migration is unavailable; keep using the Node plugin.`
-	docLstTCtlLeftover = `model-gateway: leftover gateway settings: aliases pinned to "none", no gateway routing in "/fixture/.claude/settings.json"; remedy: Migration is unavailable; keep using the Node plugin.`
+	docLstTCtlMode     = `model-gateway: ERROR: effective "project settings.local.json" uses default mode, but shadowed "user settings.json" uses legacy mode; remedy: Keep using the Node plugin.`
+	docLstTCtlUnreg    = `model-gateway: wired-but-unregistered project in "/fixture/.claude/settings.local.json"; remedy: Keep using the Node plugin.`
+	docLstTCtlLeftover = `model-gateway: leftover gateway settings: aliases pinned to "none", no gateway routing in "/fixture/.claude/settings.json"; remedy: Keep using the Node plugin.`
 	docLstTCtlProcMode = `model-gateway: ERROR: effective process env ANTHROPIC_BASE_URL uses default mode, but shadowed project settings.local.json uses legacy mode. Process env wins. Update or remove its ANTHROPIC_BASE_URL before changing settings. Restart Claude Code.`
 	docLstTCtlIdentity = `public listener on :18764: legacy-node (PID 4242)`
 )
@@ -2810,7 +2396,6 @@ func TestDoctorRowOracleControls(t *testing.T) {
 			return docLstTExpect{families: fams}
 		}
 	}
-	stems := families(docLstTFacts.incompatibilityFamilies)
 	advice := func(c docLstTCell, names ...string) expectFn {
 		return families(func(x docLstTFacts) []docLstTFamily { return x.nodeAdviceFamilies(c) }, names...)
 	}
@@ -2821,7 +2406,6 @@ func TestDoctorRowOracleControls(t *testing.T) {
 		return families(func(x docLstTFacts) []docLstTFamily { return x.comparisonFamilies(c) })
 	}
 	holder := families(docLstTFacts.holderFamilies)
-	history := families(docLstTFacts.historyFamilies)
 	hooks := func(file, command string) expectFn {
 		return func(*testing.T, docLstTFacts) docLstTExpect {
 			return docLstTExpect{families: docLstTHookFamilies(file, command)}
@@ -2843,16 +2427,16 @@ func TestDoctorRowOracleControls(t *testing.T) {
 	twoURLs := wiring(docLstTCell{urls: []docLstTURL{{"/fixture/.claude/settings.local.json", "effective", "project"}, {docLstTCtlSettings, "shadowed", "user"}}}, "legacy URL")
 	fileMode := wiring(docLstTCell{mode: docLstTFileWinsMode}, "mode conflict")
 	processMode := wiring(docLstTCell{mode: docLstTProcessWinsMode}, "mode conflict")
-	blocked := docLstTControlFacts(docLstTNodeSame, docLstTNoJournal)
+	blocked := docLstTControlFacts(docLstTNodeSame)
 	blocked.hold, blocked.holdObserved = "blocked", "2026-12-03T00:00:00.000Z"
-	unavailable := docLstTControlFacts(docLstTNodeSame, docLstTNoJournal)
+	unavailable := docLstTControlFacts(docLstTNodeSame)
 	unavailable.hold, unavailable.holdObserved, unavailable.holdExpires = "unavailable", "2026-12-05T10:00:00.000Z", "2026-12-05T10:00:30.000Z"
-	nodeNone := docLstTControlFacts(docLstTNodeSame, docLstTNoJournal)
+	nodeNone := docLstTControlFacts(docLstTNodeSame)
 	// leftoverNode is a proven Node listener whose fixture left gateway settings with no routing and no pinned alias in
 	// the user settings file, beside the wired and unregistered project settings.
 	leftoverNode := nodeNone
 	leftoverNode.leftoverFile, leftoverNode.aliasesCSV = docLstTCtlSettings, "none"
-	ownedReady := docLstTControlFacts(docLstTGoReady, docLstTNoJournal)
+	ownedReady := docLstTControlFacts(docLstTGoReady)
 
 	tests := map[string]struct {
 		facts  docLstTFacts
@@ -2861,116 +2445,24 @@ func TestDoctorRowOracleControls(t *testing.T) {
 		errs   []string
 		accept bool
 	}{
-		// The four incompatibility stems.
-		"success: the same-listener committed record is accepted": {
-			facts: docLstTControlFacts(docLstTNodeSame, docLstTCommitted), expect: stems,
-			errs: []string{docLstTCtlSameCom}, accept: true,
-		},
-		"error: a bare committed stem beside the valid committed record is rejected": {
-			facts: docLstTControlFacts(docLstTNodeSame, docLstTCommitted), expect: stems,
-			errs: []string{docLstTCtlSameCom, "model-gateway: ERROR: legacy-node unexpected after Go commit"},
-		},
-		"error: the old committed record without its remedy beside a valid one is rejected": {
-			facts: docLstTControlFacts(docLstTNodeSame, docLstTCommitted), expect: stems,
-			errs: []string{docLstTCtlSameCom, "model-gateway: ERROR: legacy-node unexpected after Go commit; stop with Node CLI and inspect cutover"},
-		},
-		"error: a committed record printed on the report stream is rejected": {
-			facts: docLstTControlFacts(docLstTNodeSame, docLstTCommitted), expect: stems,
-			log: []string{docLstTCtlSameCom},
-		},
-		"error: a bare committed claim beside a topical runbook line is rejected": {
-			facts: docLstTControlFacts(docLstTNodeSame, docLstTCommitted), expect: stems,
-			errs: []string{"model-gateway: ERROR: legacy-node unexpected after Go commit; stop with Node CLI and inspect cutover"},
-			log:  []string{docLstTCtlTopical},
-		},
-		"success: the same-listener unfinished record is accepted": {
-			facts: docLstTControlFacts(docLstTNodeSame, docLstTForward), expect: stems,
-			errs: []string{docLstTCtlSameFwd}, accept: true,
-		},
-		"error: a bare unfinished stem beside the valid unfinished record is rejected": {
-			facts: docLstTControlFacts(docLstTNodeSame, docLstTForward), expect: stems,
-			errs: []string{docLstTCtlSameFwd, "model-gateway: ERROR: legacy-node blocks unfinished migration"},
-		},
-		"error: the same-listener unfinished record with old stop and resume instructions is rejected": {
-			facts: docLstTControlFacts(docLstTNodeSame, docLstTForward), expect: stems,
-			errs: []string{"model-gateway: ERROR: legacy-node blocks unfinished migration; stop with Node CLI, then resume or roll back; remedy: Migration is unavailable; keep using the Node plugin."},
-		},
-		"success: the split unfinished forward record is accepted": {
-			facts: docLstTControlFacts(docLstTNodeSplit, docLstTForward), expect: stems,
-			errs: []string{docLstTCtlSplitFwd}, accept: true,
-		},
-		"error: the split unfinished record without read-only advice is rejected": {
-			facts: docLstTControlFacts(docLstTNodeSplit, docLstTForward), expect: stems,
-			errs: []string{"model-gateway: ERROR: legacy-node is incompatible with the unfinished migration (forward)"},
-		},
-		"error: the split unfinished record with an extra full stop is rejected": {
-			facts: docLstTControlFacts(docLstTNodeSplit, docLstTForward), expect: stems,
-			errs: []string{docLstTCtlSplitFwd + "."},
-		},
-		"error: a bare split unfinished stem beside the valid split record is rejected": {
-			facts: docLstTControlFacts(docLstTNodeSplit, docLstTForward), expect: stems,
-			errs: []string{docLstTCtlSplitFwd, "model-gateway: ERROR: legacy-node is incompatible with the unfinished migration"},
-		},
-		"error: the same-listener record on a split listing is rejected": {
-			facts: docLstTControlFacts(docLstTNodeSplit, docLstTForward), expect: stems,
-			errs: []string{docLstTCtlSameFwd},
-		},
-		"error: a wrong-direction split record beside the right one is rejected": {
-			facts: docLstTControlFacts(docLstTNodeSplit, docLstTForward), expect: stems,
-			errs: []string{docLstTCtlSplitFwd, docLstTCtlSplitRev},
-		},
-		"success: the split unfinished reverse record of the contract is accepted": {
-			facts: docLstTControlFacts(docLstTNodeSplit, docLstTReverse), expect: stems,
-			errs: []string{docLstTCtlSplitRev}, accept: true,
-		},
-		"error: the forward direction on a reversing journal is rejected": {
-			facts: docLstTControlFacts(docLstTNodeSplit, docLstTReverse), expect: stems,
-			errs: []string{docLstTCtlSplitFwd},
-		},
-		"success: the split committed record is accepted": {
-			facts: docLstTControlFacts(docLstTNodeSplit, docLstTCommitted), expect: stems,
-			errs: []string{docLstTCtlSplitCom}, accept: true,
-		},
-		"error: a bare split committed stem beside a topical runbook line is rejected": {
-			facts: docLstTControlFacts(docLstTNodeSplit, docLstTCommitted), expect: stems,
-			errs: []string{"model-gateway: ERROR: legacy-node conflicts with the Go commit"},
-			log:  []string{docLstTCtlTopical},
-		},
-		"error: the split committed record with an extra full stop is rejected": {
-			facts: docLstTControlFacts(docLstTNodeSplit, docLstTCommitted), expect: stems,
-			errs: []string{docLstTCtlSplitCom + "."},
-		},
-		"error: a bare split committed stem beside the valid split committed record is rejected": {
-			facts: docLstTControlFacts(docLstTNodeSplit, docLstTCommitted), expect: stems,
-			errs: []string{docLstTCtlSplitCom, "model-gateway: ERROR: legacy-node conflicts with the Go commit"},
-		},
-		"error: an incompatibility record without an unfinished or committed journal is rejected": {
-			facts: nodeNone, expect: stems,
-			errs: []string{docLstTCtlSameCom},
-		},
-		"error: an incompatibility record on a holder that is not the node listener is rejected": {
-			facts: docLstTControlFacts(docLstTGoStale, docLstTCommitted), expect: stems,
-			errs: []string{docLstTCtlSameCom},
-		},
-
 		// One complete action in the remedy field of a readiness category.
 		"success: safe advice for a readiness category is accepted": {
-			facts: nodeNone, expect: category, errs: []string{docLstTCtlCategory + "Migration is unavailable; keep using the Node plugin."}, accept: true,
+			facts: nodeNone, expect: category, errs: []string{docLstTCtlCategory + "Keep using the Node plugin."}, accept: true,
 		},
-		"error: the old migration runbook direction is rejected": {
-			facts: nodeNone, expect: category, errs: []string{docLstTCtlCategory + "Follow the offline migration runbook."},
+		"error: a runbook direction is rejected": {
+			facts: nodeNone, expect: category, errs: []string{docLstTCtlCategory + "Follow the offline runbook."},
 		},
 		"error: advice must not add a recovery-version command": {
-			facts: nodeNone, expect: category, errs: []string{docLstTCtlCategory + "Migration is unavailable; keep using the Node plugin. Run a recovery version to roll back."},
+			facts: nodeNone, expect: category, errs: []string{docLstTCtlCategory + "Keep using the Node plugin. Run a recovery version to roll back."},
 		},
 		"error: a category action that only says the legacy entry exists is rejected": {
 			facts: nodeNone, expect: category, errs: []string{docLstTCtlCategory + "Legacy entry /fixture/bin/model-gateway.js exists."},
 		},
 		"error: a category action that mentions the runbook without directing to it is rejected": {
-			facts: nodeNone, expect: category, errs: []string{docLstTCtlCategory + "legacy entry /fixture/bin/model-gateway.js exists; the offline migration runbook covers this listener."},
+			facts: nodeNone, expect: category, errs: []string{docLstTCtlCategory + "legacy entry /fixture/bin/model-gateway.js exists; the offline runbook covers this listener."},
 		},
 		"error: a bare runbook mention as the category action is rejected": {
-			facts: nodeNone, expect: category, errs: []string{docLstTCtlCategory + "the offline migration runbook"},
+			facts: nodeNone, expect: category, errs: []string{docLstTCtlCategory + "the offline runbook"},
 		},
 		"error: a node command with a longer subcommand word is rejected": {
 			facts: nodeNone, expect: category, errs: []string{docLstTCtlCategory + "node " + docLstTCtlScript + " setup-guide"},
@@ -2982,16 +2474,16 @@ func TestDoctorRowOracleControls(t *testing.T) {
 			facts: nodeNone, expect: category, errs: []string{docLstTCtlCategory + "The log contained: node " + docLstTCtlScript + " stop."},
 		},
 		"error: a negated runbook direction is rejected": {
-			facts: nodeNone, expect: category, errs: []string{docLstTCtlCategory + "Do not follow the offline migration runbook."},
+			facts: nodeNone, expect: category, errs: []string{docLstTCtlCategory + "Do not follow the offline runbook."},
 		},
 		"error: a runbook direction negated at a distance is rejected": {
-			facts: nodeNone, expect: category, errs: []string{docLstTCtlCategory + "Do not, under any circumstances, follow the offline migration runbook."},
+			facts: nodeNone, expect: category, errs: []string{docLstTCtlCategory + "Do not, under any circumstances, follow the offline runbook."},
 		},
 		"error: a runbook action followed by then ensure is rejected": {
-			facts: nodeNone, expect: category, errs: []string{docLstTCtlCategory + "Follow the offline migration runbook; then ensure."},
+			facts: nodeNone, expect: category, errs: []string{docLstTCtlCategory + "Follow the offline runbook; then ensure."},
 		},
 		"error: a runbook action followed by rerun setup is rejected": {
-			facts: nodeNone, expect: category, errs: []string{docLstTCtlCategory + "Follow the offline migration runbook; rerun setup."},
+			facts: nodeNone, expect: category, errs: []string{docLstTCtlCategory + "Follow the offline runbook; rerun setup."},
 		},
 		"error: a node stop command followed by then ensure is rejected": {
 			facts: nodeNone, expect: category, errs: []string{docLstTCtlCategory + "node " + docLstTCtlScript + " stop, then ensure."},
@@ -3003,22 +2495,22 @@ func TestDoctorRowOracleControls(t *testing.T) {
 			facts: nodeNone, expect: category, errs: []string{docLstTCtlCategory + `'env' '--write-project'`},
 		},
 		"error: a runbook action followed by a quoted go login is rejected": {
-			facts: nodeNone, expect: category, errs: []string{docLstTCtlCategory + `Follow the offline migration runbook; run "model-gateway" "login".`},
+			facts: nodeNone, expect: category, errs: []string{docLstTCtlCategory + `Follow the offline runbook; run "model-gateway" "login".`},
 		},
 		"error: a runbook action followed by a quoted next setup step is rejected": {
-			facts: nodeNone, expect: category, errs: []string{docLstTCtlCategory + `Follow the offline migration runbook; the next step is "setup" to repair wiring.`},
+			facts: nodeNone, expect: category, errs: []string{docLstTCtlCategory + `Follow the offline runbook; the next step is "setup" to repair wiring.`},
 		},
 		"error: a runbook action followed by an unquoted next setup step is rejected": {
-			facts: nodeNone, expect: category, errs: []string{docLstTCtlCategory + "Follow the offline migration runbook; the next step is setup to repair wiring."},
+			facts: nodeNone, expect: category, errs: []string{docLstTCtlCategory + "Follow the offline runbook; the next step is setup to repair wiring."},
 		},
 		"error: a setup fact fused with the runbook direction is not a second rendering": {
-			facts: nodeNone, expect: category, errs: []string{docLstTCtlCategory + "Setup is already complete; follow the offline migration runbook."},
+			facts: nodeNone, expect: category, errs: []string{docLstTCtlCategory + "Setup is already complete; follow the offline runbook."},
 		},
 		"error: a provider sign-in command is not a node category action": {
 			facts: nodeNone, expect: category, errs: []string{docLstTCtlCategory + "Run `\"/fixture/bin/claude-code-proxy\" google-ai auth login`."},
 		},
 		"error: the runbook action without its full stop is rejected": {
-			facts: nodeNone, expect: category, errs: []string{docLstTCtlCategory + "Follow the offline migration runbook"},
+			facts: nodeNone, expect: category, errs: []string{docLstTCtlCategory + "Follow the offline runbook"},
 		},
 		"error: a category record without its remedy field is rejected": {
 			facts: nodeNone, expect: category, errs: []string{"model-gateway: ERROR: Codex auth-missing on this legacy-node listener"},
@@ -3028,15 +2520,15 @@ func TestDoctorRowOracleControls(t *testing.T) {
 		},
 		"error: a node readiness record of a category that is not a failing check is rejected": {
 			facts: nodeNone, expect: category,
-			errs: []string{docLstTCtlCategory + "Migration is unavailable; keep using the Node plugin.", "model-gateway: ERROR: Codex serving-version-mismatch on this legacy-node listener; remedy: Migration is unavailable; keep using the Node plugin."},
+			errs: []string{docLstTCtlCategory + "Keep using the Node plugin.", "model-gateway: ERROR: Codex serving-version-mismatch on this legacy-node listener; remedy: Keep using the Node plugin."},
 		},
 		"error: a valid category record beside a malformed duplicate is rejected": {
 			facts: nodeNone, expect: category,
-			errs: []string{docLstTCtlCategory + "Migration is unavailable; keep using the Node plugin.", docLstTCtlCategory + "Follow the offline migration runbook; then ensure."},
+			errs: []string{docLstTCtlCategory + "Keep using the Node plugin.", docLstTCtlCategory + "Follow the offline runbook; then ensure."},
 		},
 		"success: facts and provider lines outside the reserved heads are not read as actions": {
 			facts: nodeNone, expect: category,
-			errs: []string{docLstTCtlCategory + "Migration is unavailable; keep using the Node plugin."},
+			errs: []string{docLstTCtlCategory + "Keep using the Node plugin."},
 			log: []string{
 				"codex auth: MISSING",
 				"Codex readiness: auth-missing",
@@ -3053,30 +2545,30 @@ func TestDoctorRowOracleControls(t *testing.T) {
 
 		// Holds, hosts, wiring and settings findings on the Node listener.
 		"success: the node upstream block record with Node advice is accepted": {
-			facts: blocked, expect: advice(docLstTCell{}, "codex readiness and holds"), errs: []string{docLstTCtlBlocked + "Migration is unavailable; keep using the Node plugin."}, accept: true,
+			facts: blocked, expect: advice(docLstTCell{}, "codex readiness and holds"), errs: []string{docLstTCtlBlocked + "Keep using the Node plugin."}, accept: true,
 		},
 		"error: the node setup command is not an alternate upstream block action": {
 			facts: blocked, expect: advice(docLstTCell{}, "codex readiness and holds"), errs: []string{docLstTCtlBlocked + "Run node " + docLstTCtlScript + " setup."},
 		},
 		"error: an action inside the quoted block evidence followed by go advice is rejected": {
 			facts: blocked, expect: advice(docLstTCell{}, "codex readiness and holds"),
-			errs: []string{`model-gateway: ERROR: Codex upstream-blocked (HTTP 403 since "2026-12-03T00:00:00.000Z"): "organization disabled; remedy: Migration is unavailable; keep using the Node plugin."; then ensure`},
+			errs: []string{`model-gateway: ERROR: Codex upstream-blocked (HTTP 403 since "2026-12-03T00:00:00.000Z"): "organization disabled; remedy: Keep using the Node plugin."; then ensure`},
 		},
 		"error: an upstream block record that loses its remedy is rejected": {
 			facts: blocked, expect: advice(docLstTCell{}, "codex readiness and holds"), errs: []string{`model-gateway: ERROR: Codex upstream-blocked (HTTP 403 since "2026-12-03T00:00:00.000Z"): "organization disabled"`},
 		},
 		"success: the node upstream unavailability record with Node advice is accepted": {
 			facts: unavailable, expect: advice(docLstTCell{}, "codex readiness and holds"),
-			errs:   []string{`model-gateway: ERROR: Codex upstream-unavailable (HTTP 503 since "2026-12-05T10:00:00.000Z"); dispatch holds until "2026-12-05T10:00:30.000Z"; remedy: Migration is unavailable; keep using the Node plugin.`},
+			errs:   []string{`model-gateway: ERROR: Codex upstream-unavailable (HTTP 503 since "2026-12-05T10:00:00.000Z"); dispatch holds until "2026-12-05T10:00:30.000Z"; remedy: Keep using the Node plugin.`},
 			accept: true,
 		},
 		"error: an upstream unavailability record with other times is rejected": {
 			facts: unavailable, expect: advice(docLstTCell{}, "codex readiness and holds"),
-			errs: []string{`model-gateway: ERROR: Codex upstream-unavailable (HTTP 503 since "2026-12-05T10:00:01.000Z"); dispatch holds until "2026-12-05T10:00:30.000Z"; remedy: Migration is unavailable; keep using the Node plugin.`},
+			errs: []string{`model-gateway: ERROR: Codex upstream-unavailable (HTTP 503 since "2026-12-05T10:00:01.000Z"); dispatch holds until "2026-12-05T10:00:30.000Z"; remedy: Keep using the Node plugin.`},
 		},
 		"success: the node hosts record with Node advice is accepted": {
 			facts: nodeNone, expect: wiring(docLstTCell{hostsBlock: true}, "hosts block"),
-			errs: []string{`model-gateway: ERROR: Node-managed hosts block in "/fixture/hosts"; remedy: Migration is unavailable; keep using the Node plugin.`}, accept: true,
+			errs: []string{`model-gateway: ERROR: Node-managed hosts block in "/fixture/hosts"; remedy: Keep using the Node plugin.`}, accept: true,
 		},
 		"error: the node remote-control command is not an alternate hosts action": {
 			facts: nodeNone, expect: wiring(docLstTCell{hostsBlock: true}, "hosts block"),
@@ -3088,7 +2580,7 @@ func TestDoctorRowOracleControls(t *testing.T) {
 		},
 		"success: the node unwired record with Node advice is accepted": {
 			facts: nodeNone, expect: wiring(docLstTCell{unwired: true}, "unwired"),
-			errs: []string{"model-gateway: ERROR: wiring is not configured; remedy: Migration is unavailable; keep using the Node plugin."}, accept: true,
+			errs: []string{"model-gateway: ERROR: wiring is not configured; remedy: Keep using the Node plugin."}, accept: true,
 		},
 		"error: today's unwired record with its env write on the node listener is rejected": {
 			facts: nodeNone, expect: wiring(docLstTCell{unwired: true}, "unwired"),
@@ -3107,33 +2599,33 @@ func TestDoctorRowOracleControls(t *testing.T) {
 		},
 		"error: a mode conflict record with the two locations exchanged is rejected": {
 			facts: nodeNone, expect: fileMode,
-			errs: []string{`model-gateway: ERROR: effective "user settings.json" uses legacy mode, but shadowed "project settings.local.json" uses default mode; remedy: Migration is unavailable; keep using the Node plugin.`},
+			errs: []string{`model-gateway: ERROR: effective "user settings.json" uses legacy mode, but shadowed "project settings.local.json" uses default mode; remedy: Keep using the Node plugin.`},
 		},
 		"success: the process-winner shell correction is accepted on the node listener": {
 			facts: nodeNone, expect: processMode, errs: []string{docLstTCtlProcMode}, accept: true,
 		},
 		"error: a runbook record instead of the process-winner shell correction is rejected": {
 			facts: nodeNone, expect: processMode,
-			errs: []string{`model-gateway: ERROR: effective "process env ANTHROPIC_BASE_URL" uses default mode, but shadowed "project settings.local.json" uses legacy mode; remedy: Migration is unavailable; keep using the Node plugin.`},
+			errs: []string{`model-gateway: ERROR: effective "process env ANTHROPIC_BASE_URL" uses default mode, but shadowed "project settings.local.json" uses legacy mode; remedy: Keep using the Node plugin.`},
 		},
 		"error: a malformed effective record after the process-winner shell correction is rejected": {
 			facts: nodeNone, expect: processMode,
 			errs: []string{docLstTCtlProcMode, `model-gateway: ERROR: effective process env ANTHROPIC_BASE_URL uses default mode`},
 		},
-		"success: a project file URL before a migration gives the project-scope node settings command": {
+		"success: a project file URL gives the project-scope node settings command": {
 			facts: nodeNone, expect: projectURL, errs: []string{docLstTCtlURL + "Remove the hosts block first, then run node " + docLstTCtlScript + " env --write-project."}, accept: true,
 		},
 		"error: the user-scope command on a project file URL is rejected": {
 			facts: nodeNone, expect: projectURL, errs: []string{docLstTCtlURL + "Remove the hosts block first, then run node " + docLstTCtlScript + " env --write-user."},
 		},
-		"error: the runbook alternative on a project file URL before a migration is rejected": {
-			facts: nodeNone, expect: projectURL, errs: []string{docLstTCtlURL + "Remove the hosts block first, then follow the offline migration runbook."},
+		"error: the runbook alternative on a project file URL is rejected": {
+			facts: nodeNone, expect: projectURL, errs: []string{docLstTCtlURL + "Remove the hosts block first, then follow the offline runbook."},
 		},
 		"error: an unterminated script quote in the URL action is rejected": {
 			facts: nodeNone, expect: projectURL, errs: []string{docLstTCtlURL + `Remove the hosts block first, then run node "/fixture/bin/model-gateway.js env --write-project.`},
 		},
 		"error: an unterminated flag quote in the URL action is rejected": {
-			facts: nodeNone, expect: projectURL, errs: []string{docLstTCtlURL + `Follow the offline migration runbook; run node "/fixture/bin/model-gateway.js" env "--write-project`},
+			facts: nodeNone, expect: projectURL, errs: []string{docLstTCtlURL + `Follow the offline runbook; run node "/fixture/bin/model-gateway.js" env "--write-project`},
 		},
 		"error: a fully token-quoted node command is not another URL rendering": {
 			facts: nodeNone, expect: projectURL, errs: []string{docLstTCtlURL + `Remove the hosts block first, then run node "/fixture/bin/model-gateway.js" "env" "--write-project".`},
@@ -3145,30 +2637,14 @@ func TestDoctorRowOracleControls(t *testing.T) {
 		"error: a node URL record with an unquoted path is rejected": {
 			facts: nodeNone, expect: projectURL, errs: []string{"model-gateway: ERROR: legacy ANTHROPIC_BASE_URL in /fixture/.claude/settings.local.json [effective]; remedy: Remove the hosts block first, then run node " + docLstTCtlScript + " env --write-project."},
 		},
-		"success: a user file URL before a migration gives the user-scope node settings command": {
+		"success: a user file URL gives the user-scope node settings command": {
 			facts: nodeNone, expect: userURL, errs: []string{docLstTCtlUserURL + "Remove the hosts block first, then run node " + docLstTCtlScript + " env --write-user."}, accept: true,
-		},
-		"success: a file URL after a completed rollback gives the node settings command": {
-			facts: docLstTControlFacts(docLstTNodeSame, docLstTRolledBack), expect: projectURL,
-			errs: []string{docLstTCtlURL + "Remove the hosts block first, then run node " + docLstTCtlScript + " env --write-project."}, accept: true,
-		},
-		"success: a file URL after a go commit advises leaving files unchanged and inspecting history": {
-			facts: docLstTControlFacts(docLstTNodeSame, docLstTCommitted), expect: projectURL,
-			errs: []string{docLstTCtlURL + docLstTKeepFilesAdvice}, accept: true,
-		},
-		"error: the node settings command after a go commit is rejected": {
-			facts: docLstTControlFacts(docLstTNodeSame, docLstTCommitted), expect: projectURL,
-			errs: []string{docLstTCtlURL + "Remove the hosts block first, then run node " + docLstTCtlScript + " env --write-project."},
-		},
-		"success: a file URL with an unreadable history advises leaving files unchanged and inspecting history": {
-			facts: docLstTControlFacts(docLstTNodeSame, docLstTUnreadable), expect: projectURL,
-			errs: []string{docLstTCtlURL + docLstTKeepFilesAdvice}, accept: true,
 		},
 		"success: the process environment URL keeps its shell remedy on the node listener": {
 			facts: nodeNone, expect: processURL, errs: []string{docCliTLegacyProcessRemedy}, accept: true,
 		},
 		"error: a runbook action on the process environment URL is rejected": {
-			facts: nodeNone, expect: processURL, errs: []string{"model-gateway: ERROR: legacy ANTHROPIC_BASE_URL in process env; remedy: Migration is unavailable; keep using the Node plugin."},
+			facts: nodeNone, expect: processURL, errs: []string{"model-gateway: ERROR: legacy ANTHROPIC_BASE_URL in process env; remedy: Keep using the Node plugin."},
 		},
 		"error: the process environment URL does not stand in for a file URL finding": {
 			facts: nodeNone, expect: projectURL, errs: []string{docCliTLegacyProcessRemedy},
@@ -3223,44 +2699,44 @@ func TestDoctorRowOracleControls(t *testing.T) {
 		// Comparisons, allowances and the holder.
 		"success: the allowance and the two waivers of a waived node listener are accepted": {
 			facts: nodeNone, expect: comparisons(docLstTCell{waived: true}),
-			log: []string{docLstTNodeNoJournal, docLstTVersionNA, docLstTPolicyNA}, accept: true,
+			log: []string{docLstTNodeAllowance, docLstTVersionNA, docLstTPolicyNA}, accept: true,
 		},
 		"error: a version verdict on a waived node listener is rejected": {
 			facts: nodeNone, expect: comparisons(docLstTCell{waived: true}),
-			log: []string{docLstTNodeNoJournal, docLstTVersionNA, docLstTPolicyNA, `model-gateway: VERSION MISMATCH: CLI "1.2.3", serving shim "0.56.3"; remedy: Migration is unavailable; keep using the Node plugin.`},
+			log: []string{docLstTNodeAllowance, docLstTVersionNA, docLstTPolicyNA, `model-gateway: VERSION MISMATCH: CLI "1.2.3", serving shim "0.56.3"; remedy: Keep using the Node plugin.`},
 		},
-		"error: the old pre-migration policy note on a waived node listener is rejected": {
+		"error: a policy note in place of the policy waiver is rejected": {
 			facts: nodeNone, expect: comparisons(docLstTCell{waived: true}),
-			log: []string{docLstTNodeNoJournal, docLstTVersionNA, docLstTPolicyNA, "live shim model ids: pre-migration shim differs from installed policy; missing: none; extra: claude-legacy/pre-migration-only[1m] (expected until migration replaces the shim)."},
+			log: []string{docLstTNodeAllowance, docLstTVersionNA, docLstTPolicyNA, "live shim model ids: shim differs from installed policy; missing: none; extra: claude-legacy/unlisted-only[1m] (expected until the shim is replaced)."},
 		},
 		"error: a policy pass does not stand in for the policy waiver": {
 			facts: nodeNone, expect: comparisons(docLstTCell{waived: true}),
-			log: []string{docLstTNodeNoJournal, docLstTVersionNA, docLstTPolicyPass},
+			log: []string{docLstTNodeAllowance, docLstTVersionNA, docLstTPolicyPass},
 		},
-		"error: the rollback allowance with no journal is rejected": {
+		"error: an allowance with another clause is rejected": {
 			facts: nodeNone, expect: comparisons(docLstTCell{waived: true}),
-			log: []string{docLstTNodeRolledBack, docLstTVersionNA, docLstTPolicyNA},
+			log: []string{"legacy-node; rollback complete; " + docLstTRemedyText, docLstTVersionNA, docLstTPolicyNA},
 		},
 		"success: the node version and policy failures are accepted": {
-			facts: docLstTControlFacts(docLstTNodeSame, docLstTForward), expect: comparisons(docLstTCell{versionFail: true, policyFail: true}),
-			log:    []string{`model-gateway: VERSION MISMATCH: CLI "1.2.3", serving shim "0.56.3"; remedy: Migration is unavailable; keep using the Node plugin.`},
-			errs:   []string{`model-gateway: FAIL: live shim model ids differ from policy; missing: "claude-gpt-6-astra[1m]"; extra: "claude-gpt-6-astra, claude-legacy/pre-migration-only[1m]"; remedy: Migration is unavailable; keep using the Node plugin.`},
+			facts: docLstTControlFacts(docLstTNodeSplit), expect: comparisons(docLstTCell{versionFail: true, policyFail: true}),
+			log:    []string{`model-gateway: VERSION MISMATCH: CLI "1.2.3", serving shim "0.56.3"; remedy: Keep using the Node plugin.`},
+			errs:   []string{`model-gateway: FAIL: live shim model ids differ from policy; missing: "claude-gpt-6-astra[1m]"; extra: "claude-gpt-6-astra, claude-legacy/unlisted-only[1m]"; remedy: Keep using the Node plugin.`},
 			accept: true,
 		},
 		"error: a waiver on a node listener that keeps its comparisons is rejected": {
-			facts: docLstTControlFacts(docLstTNodeSame, docLstTForward), expect: comparisons(docLstTCell{versionFail: true, policyFail: true}),
-			log:  []string{`model-gateway: VERSION MISMATCH: CLI "1.2.3", serving shim "0.56.3"; remedy: Migration is unavailable; keep using the Node plugin.`, docLstTVersionNA},
-			errs: []string{`model-gateway: FAIL: live shim model ids differ from policy; missing: "claude-gpt-6-astra[1m]"; extra: "claude-gpt-6-astra, claude-legacy/pre-migration-only[1m]"; remedy: Migration is unavailable; keep using the Node plugin.`},
+			facts: docLstTControlFacts(docLstTNodeSplit), expect: comparisons(docLstTCell{versionFail: true, policyFail: true}),
+			log:  []string{`model-gateway: VERSION MISMATCH: CLI "1.2.3", serving shim "0.56.3"; remedy: Keep using the Node plugin.`, docLstTVersionNA},
+			errs: []string{`model-gateway: FAIL: live shim model ids differ from policy; missing: "claude-gpt-6-astra[1m]"; extra: "claude-gpt-6-astra, claude-legacy/unlisted-only[1m]"; remedy: Keep using the Node plugin.`},
 		},
 		"error: a node policy failure with missing and extra exchanged is rejected": {
-			facts: docLstTControlFacts(docLstTNodeSame, docLstTForward), expect: comparisons(docLstTCell{versionFail: true, policyFail: true}),
-			log:  []string{`model-gateway: VERSION MISMATCH: CLI "1.2.3", serving shim "0.56.3"; remedy: Migration is unavailable; keep using the Node plugin.`},
-			errs: []string{`model-gateway: FAIL: live shim model ids differ from policy; missing: "claude-gpt-6-astra, claude-legacy/pre-migration-only[1m]"; extra: "claude-gpt-6-astra[1m]"; remedy: Migration is unavailable; keep using the Node plugin.`},
+			facts: docLstTControlFacts(docLstTNodeSplit), expect: comparisons(docLstTCell{versionFail: true, policyFail: true}),
+			log:  []string{`model-gateway: VERSION MISMATCH: CLI "1.2.3", serving shim "0.56.3"; remedy: Keep using the Node plugin.`},
+			errs: []string{`model-gateway: FAIL: live shim model ids differ from policy; missing: "claude-gpt-6-astra, claude-legacy/unlisted-only[1m]"; extra: "claude-gpt-6-astra[1m]"; remedy: Keep using the Node plugin.`},
 		},
 		"error: today's version record with the stable ensure on the node listener is rejected": {
-			facts: docLstTControlFacts(docLstTNodeSame, docLstTForward), expect: comparisons(docLstTCell{versionFail: true, policyFail: true}),
+			facts: docLstTControlFacts(docLstTNodeSplit), expect: comparisons(docLstTCell{versionFail: true, policyFail: true}),
 			log:  []string{`model-gateway: VERSION MISMATCH: CLI 1.2.3, serving shim 0.56.3. Run "/fixture/bin/model-gateway" ensure to replace the stale supervisor.`},
-			errs: []string{`model-gateway: FAIL: live shim model ids differ from policy; missing: "claude-gpt-6-astra[1m]"; extra: "claude-gpt-6-astra, claude-legacy/pre-migration-only[1m]"; remedy: Migration is unavailable; keep using the Node plugin.`},
+			errs: []string{`model-gateway: FAIL: live shim model ids differ from policy; missing: "claude-gpt-6-astra[1m]"; extra: "claude-gpt-6-astra, claude-legacy/unlisted-only[1m]"; remedy: Keep using the Node plugin.`},
 		},
 		"success: the same-listener node identity is accepted": {
 			facts: nodeNone, expect: holder, log: []string{docLstTCtlIdentity}, accept: true,
@@ -3270,23 +2746,23 @@ func TestDoctorRowOracleControls(t *testing.T) {
 			log: []string{docLstTCtlIdentity, "public listener on :18799: legacy-node (PID 4242)"},
 		},
 		"error: an unidentified holder on another port on an inconclusive sample is rejected": {
-			facts: docLstTControlFacts(docLstTInconclusive, docLstTNoJournal), expect: holder,
+			facts: docLstTControlFacts(docLstTInconclusive), expect: holder,
 			log: []string{"public listener on :18799: unidentified (PID 4242)"},
 		},
 		"success: the node identity and one split attribution are accepted": {
-			facts: docLstTControlFacts(docLstTNodeSplit, docLstTNoJournal), expect: holder,
+			facts: docLstTControlFacts(docLstTNodeSplit), expect: holder,
 			log: []string{"public listener on :18764: legacy-node (PID 4242)", "listing on :18799 is not attributable to the legacy-node listener on :18764"}, accept: true,
 		},
 		"error: a split attribution with the two ports exchanged is rejected": {
-			facts: docLstTControlFacts(docLstTNodeSplit, docLstTNoJournal), expect: holder,
+			facts: docLstTControlFacts(docLstTNodeSplit), expect: holder,
 			log: []string{"public listener on :18764: legacy-node (PID 4242)", "listing on :18764 is not attributable to the legacy-node listener on :18799"},
 		},
 		"error: a split attribution to a go owner is rejected": {
-			facts: docLstTControlFacts(docLstTNodeSplit, docLstTNoJournal), expect: holder,
+			facts: docLstTControlFacts(docLstTNodeSplit), expect: holder,
 			log: []string{"public listener on :18764: legacy-node (PID 4242)", "listing on :18799 is not attributable to a Go owner"},
 		},
 		"error: a split attribution printed twice is rejected": {
-			facts: docLstTControlFacts(docLstTNodeSplit, docLstTNoJournal), expect: holder,
+			facts: docLstTControlFacts(docLstTNodeSplit), expect: holder,
 			log: []string{"public listener on :18764: legacy-node (PID 4242)", "listing on :18799 is not attributable to the legacy-node listener on :18764", "listing on :18799 is not attributable to the legacy-node listener on :18764"},
 		},
 		"error: a split attribution on a same-listener node listener is rejected": {
@@ -3294,60 +2770,19 @@ func TestDoctorRowOracleControls(t *testing.T) {
 			log: []string{"public listener on :18764: legacy-node (PID 4242)", "listing on :18799 is not attributable to the legacy-node listener on :18764"},
 		},
 		"success: an unidentified holder's observed process is accepted": {
-			facts: docLstTControlFacts(docLstTUnknown, docLstTNoJournal), expect: holder,
+			facts: docLstTControlFacts(docLstTUnknown), expect: holder,
 			log: []string{"public listener on :18764: unidentified (PID 4242)"}, accept: true,
 		},
 		"error: a node identity on an unidentified holder is rejected": {
-			facts: docLstTControlFacts(docLstTUnknown, docLstTNoJournal), expect: holder,
+			facts: docLstTControlFacts(docLstTUnknown), expect: holder,
 			log: []string{"public listener on :18764: unidentified (PID 4242)", "public listener on :18764: legacy-node (PID 4242)"},
 		},
 		"error: a process claim on an inconclusive sample is rejected": {
-			facts: docLstTControlFacts(docLstTInconclusive, docLstTNoJournal), expect: holder,
+			facts: docLstTControlFacts(docLstTInconclusive), expect: holder,
 			log: []string{"public listener on :18764: unidentified (PID 4242)"},
 		},
 
-		// The shared history record and the Node companion.
-		"success: the shared history record with its journal path and an opaque cause is accepted": {
-			facts: docLstTControlFacts(docLstTUnknown, docLstTInvalid), expect: history, errs: []string{docLstTCtlHistory}, accept: true,
-		},
-		"error: a shared history record naming the migration root for an invalid journal is rejected": {
-			facts: docLstTControlFacts(docLstTUnknown, docLstTInvalid), expect: history, errs: []string{docLstTCtlRootH},
-		},
-		"error: a shared history record with an empty cause is rejected": {
-			facts: docLstTControlFacts(docLstTUnknown, docLstTInvalid), expect: history,
-			errs: []string{`model-gateway: ERROR: cannot read migration history in "/fixture/migration/20261128T060000.000000001Z": "". Inspect the history before retrying.`},
-		},
-		"error: a shared history record with an unquoted path is rejected": {
-			facts: docLstTControlFacts(docLstTUnknown, docLstTInvalid), expect: history,
-			errs: []string{`model-gateway: ERROR: cannot read migration history in /fixture/migration/20261128T060000.000000001Z: "manifest truncated". Inspect the history before retrying.`},
-		},
-		"error: a shared history record without its inspect clause is rejected": {
-			facts: docLstTControlFacts(docLstTUnknown, docLstTInvalid), expect: history,
-			errs: []string{`model-gateway: ERROR: cannot read migration history in "/fixture/migration/20261128T060000.000000001Z": "manifest truncated".`},
-		},
-		"error: a shared history record printed twice is rejected": {
-			facts: docLstTControlFacts(docLstTUnknown, docLstTInvalid), expect: history, errs: []string{docLstTCtlHistory, docLstTCtlHistory},
-		},
-		"error: a shared history record on a usable history is rejected": {
-			facts: docLstTControlFacts(docLstTUnknown, docLstTCommitted), expect: history, errs: []string{docLstTCtlHistory},
-		},
-		"success: a node listener with an unreadable migration root gets the shared record and its companion": {
-			facts: docLstTControlFacts(docLstTNodeSame, docLstTUnreadable), expect: history,
-			errs:   []string{docLstTCtlRootH, docLstTCtlRootNode},
-			accept: true,
-		},
-		"error: the node companion without the shared record is rejected": {
-			facts: docLstTControlFacts(docLstTNodeSame, docLstTUnreadable), expect: history,
-			errs: []string{docLstTCtlRootNode},
-		},
-		"error: a direct node stop command in the companion is rejected": {
-			facts: docLstTControlFacts(docLstTNodeSame, docLstTUnreadable), expect: history,
-			errs: []string{docLstTCtlRootH, "model-gateway: ERROR: legacy-node on :18764 while the migration history cannot be read; remedy: Run node " + docLstTCtlScript + " stop. Inspect the history."},
-		},
-		"error: the node companion on a corrupt manifest is rejected": {
-			facts: docLstTControlFacts(docLstTNodeSame, docLstTInvalid), expect: history,
-			errs: []string{docLstTCtlHistory, docLstTCtlRootNode},
-		},
+		// The pin inventory failure.
 		"success: the pin inventory failure with its registry path and an opaque cause is accepted": {
 			facts: ownedReady, expect: pinInventory,
 			errs: []string{`model-gateway: ERROR: cannot read registered project pin inventory in "/fixture/wired-projects.json": "is a directory".`}, accept: true,
@@ -3459,7 +2894,8 @@ func TestDoctorRowOracleControls(t *testing.T) {
 func docLstTJoinLines(lines []string) string {
 	var b strings.Builder
 	for _, l := range lines {
-		b.WriteString(l + "\n")
+		b.WriteString(l)
+		b.WriteByte('\n')
 	}
 	return b.String()
 }

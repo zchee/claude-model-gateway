@@ -23,7 +23,7 @@ import (
 	gocmp "github.com/google/go-cmp/cmp"
 
 	"github.com/zchee/claude-model-gateway/internal/configanchor"
-	"github.com/zchee/claude-model-gateway/internal/migrate"
+	"github.com/zchee/claude-model-gateway/internal/selfinstall"
 )
 
 func TestHookSessionStartAdmissionDiagnostics(t *testing.T) {
@@ -48,7 +48,7 @@ func TestHookSessionStartAdmissionDiagnostics(t *testing.T) {
 			wantStderr: anchorChangedMsg,
 		},
 		"error: explicit state keeps the admission diagnostic when legacy is refused too": {
-			admitErr:   errors.Join(wrappedChanged, migrate.ErrLegacy),
+			admitErr:   errors.Join(wrappedChanged, selfinstall.ErrLegacy),
 			wantStderr: verifyChangedMsg + "model-gateway: legacy installation detected; keep using the Node plugin\n",
 		},
 		"error: explicit state keeps the admission diagnostic for an unrelated error with the same text": {

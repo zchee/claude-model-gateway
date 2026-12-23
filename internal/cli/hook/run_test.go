@@ -25,7 +25,7 @@ import (
 	gocmp "github.com/google/go-cmp/cmp"
 
 	"github.com/zchee/claude-model-gateway/internal/configanchor"
-	"github.com/zchee/claude-model-gateway/internal/migrate"
+	"github.com/zchee/claude-model-gateway/internal/selfinstall"
 )
 
 type hookTestCtxKey struct{}
@@ -55,14 +55,14 @@ func TestHookRun(t *testing.T) {
 		},
 		"error: session-start refuses direct ErrLegacy and exits one": {
 			args:       []string{"session-start"},
-			publishErr: migrate.ErrLegacy,
+			publishErr: selfinstall.ErrLegacy,
 			wantStatus: 1,
 			wantStderr: "model-gateway: legacy installation detected; keep using the Node plugin.\n",
 			wantCalls:  1,
 		},
 		"error: session-start refuses wrapped ErrLegacy and exits one": {
 			args:       []string{"session-start"},
-			publishErr: fmt.Errorf("check: %w", migrate.ErrLegacy),
+			publishErr: fmt.Errorf("check: %w", selfinstall.ErrLegacy),
 			wantStatus: 1,
 			wantStderr: "model-gateway: legacy installation detected; keep using the Node plugin.\n",
 			wantCalls:  1,
@@ -109,7 +109,7 @@ func TestHookRun(t *testing.T) {
 		"error: session-start keeps the legacy refusal when the anchor also changed": {
 			args:        []string{"session-start"},
 			publishPath: publishHome,
-			publishErr:  errors.Join(wrappedChanged, migrate.ErrLegacy),
+			publishErr:  errors.Join(wrappedChanged, selfinstall.ErrLegacy),
 			wantStatus:  1,
 			wantStderr:  "model-gateway: legacy installation detected; keep using the Node plugin.\n",
 			wantCalls:   1,

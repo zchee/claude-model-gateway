@@ -26,7 +26,6 @@ import (
 	"time"
 
 	"github.com/zchee/claude-model-gateway/internal/launch"
-	"github.com/zchee/claude-model-gateway/internal/migrate"
 	"github.com/zchee/claude-model-gateway/internal/paths"
 	"github.com/zchee/claude-model-gateway/internal/selfinstall"
 )
@@ -130,7 +129,7 @@ func TestStartRechecksLegacyBeforeReplacement(t *testing.T) {
 				}
 			}
 			if tc.plantLegacy {
-				if out.OK || !errors.Is(err, migrate.ErrLegacy) {
+				if out.OK || !errors.Is(err, selfinstall.ErrLegacy) {
 					t.Errorf("start after late legacy evidence = %+v, %v; want typed refusal", out, err)
 				}
 				if got, err := os.ReadFile(residue); err != nil || string(got) != legacyRecord {

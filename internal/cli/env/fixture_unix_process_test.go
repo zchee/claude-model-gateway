@@ -24,7 +24,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -35,9 +34,6 @@ import (
 const (
 	envCLITRestartLine   = "new Claude Code sessions now use this wiring. Restart Claude Code, then open /model to see the Codex rows.\n"
 	envCLITLegacyRefusal = "model-gateway: legacy installation detected; keep using the Node plugin.\n"
-
-	envCLITJournalOlder  = "20261101T000000.000000001Z"
-	envCLITJournalLatest = "20261128T060000.000000001Z"
 )
 
 type envCLITEntry struct {
@@ -220,70 +216,4 @@ func (f *envCLITFixture) placeLegacyRegistry(t *testing.T) {
 	t.Helper()
 	const legacy = `{"plugins":{"model-gateway@eigenwise-toolshed":[{"version":"0.52.0","scope":"user","installPath":"/installs/0.52.0"}]}}`
 	f.writeFile(t, f.cacheRegistry, legacy, 0o600)
-}
-
-func (f *envCLITFixture) placeJournal(t *testing.T, rolledBack, invalid bool) {
-	t.Helper()
-	shaA := strings.Repeat("a", 64)
-	shaB := strings.Repeat("b", 64)
-	shaC := strings.Repeat("c", 64)
-	shaD := strings.Repeat("d", 64)
-	shaE := strings.Repeat("e", 64)
-	shaF := strings.Repeat("f", 64)
-	sha1 := strings.Repeat("1", 64)
-	emptySHA := "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-	manifest := `{"schema":1,"endState":"keep-stopped","oldCLI":"/home/u/.npm-global/lib/node_modules/model-gateway/cli.js","projectDir":"/home/u/work/project","items":[` +
-		`{"id":1,"role":"stable","path":"/home/u/.claude/model-gateway/bin/model-gateway","target":"/home/u/.claude/model-gateway/bin/model-gateway","link":null,"aliases":[],"linkGroup":0,"before":{"kind":"regular","mode":493,"sha256":"` + shaA + `"},"after":{"kind":"regular","mode":493,"sha256":"` + shaB + `"}},` +
-		`{"id":2,"role":"launcher","path":"/home/u/.claude/model-gateway/model-gateway.js","target":"/home/u/.claude/model-gateway/model-gateway.js","link":null,"aliases":[],"linkGroup":0,"before":{"kind":"regular","mode":384,"sha256":"` + shaC + `"},"after":{"kind":"regular","mode":384,"sha256":"` + shaD + `"}},` +
-		`{"id":3,"role":"updater","path":"/home/u/.claude/model-gateway/update.js","target":"/home/u/.claude/model-gateway/update.js","link":null,"aliases":[],"linkGroup":0,"before":{"kind":"absent","mode":0,"sha256":null},"after":{"kind":"regular","mode":384,"sha256":"` + shaE + `"}},` +
-		`{"id":4,"role":"settings","path":"/home/u/.claude/settings.json","target":"/home/u/dotfiles/claude/settings.json","link":"../dotfiles/claude/settings.json","aliases":[],"linkGroup":0,"before":{"kind":"regular","mode":420,"sha256":"` + shaF + `"},"after":{"kind":"regular","mode":420,"sha256":"` + sha1 + `"}},` +
-		`{"id":5,"role":"marker","path":"/home/u/.local/state/model-gateway/intentionally-stopped.json","target":"/home/u/.local/state/model-gateway/intentionally-stopped.json","link":null,"aliases":[],"linkGroup":0,"before":{"kind":"regular","mode":384,"sha256":"` + emptySHA + `"},"after":{"kind":"regular","mode":384,"sha256":"` + emptySHA + `"}}` +
-		`]}` + "\n"
-
-	forward := []string{
-		`{"seq":1,"action":"intent","op":"install","item":1,"pre":"` + shaA + `","post":"` + shaB + `","generation":null}`,
-		`{"seq":2,"action":"done","op":"install","item":1,"pre":"` + shaA + `","post":"` + shaB + `","generation":null}`,
-		`{"seq":3,"action":"intent","op":"publish","item":2,"pre":"` + shaC + `","post":"` + shaD + `","generation":null}`,
-		`{"seq":4,"action":"done","op":"publish","item":2,"pre":"` + shaC + `","post":"` + shaD + `","generation":null}`,
-		`{"seq":5,"action":"intent","op":"publish","item":3,"pre":null,"post":"` + shaE + `","generation":null}`,
-		`{"seq":6,"action":"done","op":"publish","item":3,"pre":null,"post":"` + shaE + `","generation":null}`,
-		`{"seq":7,"action":"intent","op":"settings","item":4,"pre":"` + shaF + `","post":"` + sha1 + `","generation":null}`,
-		`{"seq":8,"action":"done","op":"settings","item":4,"pre":"` + shaF + `","post":"` + sha1 + `","generation":null}`,
-		`{"seq":9,"action":"intent","op":"marker","item":5,"pre":"` + emptySHA + `","post":"` + emptySHA + `","generation":null}`,
-		`{"seq":10,"action":"done","op":"marker","item":5,"pre":"` + emptySHA + `","post":"` + emptySHA + `","generation":null}`,
-		`{"seq":11,"action":"intent","op":"commit","item":0,"pre":null,"post":null,"generation":null}`,
-		`{"seq":12,"action":"done","op":"commit","item":0,"pre":null,"post":null,"generation":null}`,
-	}
-	rollback := []string{
-		`{"seq":13,"action":"intent","op":"reverse","item":0,"pre":null,"post":null,"generation":null}`,
-		`{"seq":14,"action":"done","op":"reverse","item":0,"pre":null,"post":null,"generation":null}`,
-		`{"seq":15,"action":"intent","op":"restore","item":5,"pre":"` + emptySHA + `","post":"` + emptySHA + `","generation":null}`,
-		`{"seq":16,"action":"done","op":"restore","item":5,"pre":"` + emptySHA + `","post":"` + emptySHA + `","generation":null}`,
-		`{"seq":17,"action":"intent","op":"restore","item":4,"pre":"` + sha1 + `","post":"` + shaF + `","generation":null}`,
-		`{"seq":18,"action":"done","op":"restore","item":4,"pre":"` + sha1 + `","post":"` + shaF + `","generation":null}`,
-		`{"seq":19,"action":"intent","op":"restore","item":3,"pre":"` + shaE + `","post":null,"generation":null}`,
-		`{"seq":20,"action":"done","op":"restore","item":3,"pre":"` + shaE + `","post":null,"generation":null}`,
-		`{"seq":21,"action":"intent","op":"restore","item":2,"pre":"` + shaD + `","post":"` + shaC + `","generation":null}`,
-		`{"seq":22,"action":"done","op":"restore","item":2,"pre":"` + shaD + `","post":"` + shaC + `","generation":null}`,
-		`{"seq":23,"action":"intent","op":"restore","item":1,"pre":"` + shaB + `","post":"` + shaA + `","generation":null}`,
-		`{"seq":24,"action":"done","op":"restore","item":1,"pre":"` + shaB + `","post":"` + shaA + `","generation":null}`,
-		`{"seq":25,"action":"intent","op":"rolled-back","item":0,"pre":null,"post":null,"generation":null}`,
-		`{"seq":26,"action":"done","op":"rolled-back","item":0,"pre":null,"post":null,"generation":null}`,
-	}
-	writeJournal := func(name, m, ev string) {
-		dir := filepath.Join(f.legacyHome, "migration", name)
-		f.mkdir(t, dir, 0o700)
-		f.writeFile(t, filepath.Join(dir, "manifest.json"), m, 0o600)
-		f.writeFile(t, filepath.Join(dir, "events.jsonl"), ev, 0o600)
-	}
-	switch {
-	case invalid:
-		writeJournal(envCLITJournalOlder, manifest, strings.Join(forward, "\n")+"\n")
-		writeJournal(envCLITJournalLatest, manifest[:len(manifest)/2], "")
-	case rolledBack:
-		events := slices.Concat(forward, rollback)
-		writeJournal(envCLITJournalOlder, manifest, strings.Join(events, "\n")+"\n")
-	default:
-		writeJournal(envCLITJournalOlder, manifest, strings.Join(forward, "\n")+"\n")
-	}
 }

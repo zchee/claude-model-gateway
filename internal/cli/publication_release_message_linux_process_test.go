@@ -46,16 +46,13 @@ const (
 	plmTVerifyPrefix = "cannot verify model-gateway installation at "
 	// plmTPublishPrefix starts the report of a failed publication of the command launcher; the launcher follows it.
 	plmTPublishPrefix = "cannot publish model-gateway command launcher at "
-	// plmTVerifyOp is the operation the eligibility check's own path error names before the gateway home.
+	// plmTVerifyOp is the operation the eligibility check's own path error names before the launcher.
 	plmTVerifyOp = "verify"
 	// plmTDiagPrefix starts every diagnostic line the commands print.
 	plmTDiagPrefix = "model-gateway: "
 
-	// plmTBogusEntry names an entry of the migration root that is not a journal. The eligibility check lists the root
-	// and refuses such a name before it reads anything else, so the check fails with plmTBogusCause.
-	plmTBogusEntry = "not-a-journal"
-	// plmTBogusCause is the cause the eligibility check reports for plmTBogusEntry.
-	plmTBogusCause = `migration root entry "not-a-journal" is not a journal named by a valid UTC timestamp`
+	// plmTNotFileCause is the cause the eligibility check reports for a directory named as the command launcher.
+	plmTNotFileCause = "not a linked regular file"
 
 	// plmTEmptyVersionCause is the cause of the publication's failure when the command reports an empty release
 	// version.
@@ -156,11 +153,11 @@ func TestPublicationReleaseFailureDiagnostics(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			migrationRoot := filepath.Join(f.gatewayHome, "migration")
+			launcher := filepath.Join(f.gatewayHome, plmTLauncherName)
 			if tt.exit == plmTCheckErrorUnderLock {
-				// Keep the configuration mapping fixed; only the malformed history may appear under lock.
-				if err := os.MkdirAll(migrationRoot, 0o700); err != nil {
-					t.Fatalf("fixture: create the empty migration root: %v", err)
+				// Keep the configuration mapping fixed; only the unusable launcher may appear under lock.
+				if err := os.MkdirAll(f.gatewayHome, 0o700); err != nil {
+					t.Fatalf("fixture: create the empty legacy directory: %v", err)
 				}
 			}
 			ctx, cancel := context.WithCancel(t.Context())
@@ -179,7 +176,7 @@ func TestPublicationReleaseFailureDiagnostics(t *testing.T) {
 				case plmTCancelUnderLock:
 					cancel()
 				case plmTCheckErrorUnderLock:
-					fixtureErr = os.Mkdir(filepath.Join(migrationRoot, plmTBogusEntry), 0o700)
+					fixtureErr = os.Mkdir(launcher, 0o700)
 				}
 			}}
 			versionReached := false
@@ -217,7 +214,7 @@ func TestPublicationReleaseFailureDiagnostics(t *testing.T) {
 			if !tt.unlockFails {
 				want := plmTOutcome{
 					Code:   1,
-					Stderr: plmTDiagPrefix + plmTVerifyPrefix + f.gatewayHome + ": " + plmTBogusCause + "\n",
+					Stderr: plmTDiagPrefix + plmTVerifyPrefix + launcher + ": " + plmTNotFileCause + "\n",
 				}
 				if diff := gocmp.Diff(want, got); diff != "" {
 					t.Errorf("%s with an eligibility error under the lock and a release that succeeds (-want +got):\n%s", tt.command, diff)
@@ -232,7 +229,7 @@ func TestPublicationReleaseFailureDiagnostics(t *testing.T) {
 			case plmTCancelUnderLock:
 				stderr += "; " + context.Canceled.Error()
 			case plmTCheckErrorUnderLock:
-				stderr += "; " + plmTVerifyOp + " " + f.gatewayHome + ": " + plmTBogusCause
+				stderr += "; " + plmTVerifyOp + " " + launcher + ": " + plmTNotFileCause
 			}
 			want := plmTOutcome{Code: 1, Stderr: stderr + "\n"}
 			if diff := gocmp.Diff(want, got); diff != "" {

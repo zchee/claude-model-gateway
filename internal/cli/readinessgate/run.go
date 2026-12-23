@@ -37,7 +37,6 @@ import (
 	"github.com/zchee/claude-model-gateway/internal/jsonx"
 	"github.com/zchee/claude-model-gateway/internal/launch"
 	"github.com/zchee/claude-model-gateway/internal/lifecycle"
-	"github.com/zchee/claude-model-gateway/internal/migrate"
 	"github.com/zchee/claude-model-gateway/internal/ownership"
 	"github.com/zchee/claude-model-gateway/internal/paths"
 	"github.com/zchee/claude-model-gateway/internal/pins"
@@ -476,7 +475,7 @@ func toWiringPins(in pins.Inputs) wiring.Pins {
 // writeReadinessError gives the canonical legacy refusal without start, recover or unwiring advice. Composite
 // errors keep the ordinary readiness guidance, including any separate failure to release the home lock.
 func writeReadinessError(w io.Writer, stableCmd string, err error) {
-	if errors.Is(err, migrate.ErrLegacy) && cmdctx.WriteLegacyRefusal(w, err) {
+	if errors.Is(err, selfinstall.ErrLegacy) && cmdctx.WriteLegacyRefusal(w, err) {
 		return
 	}
 	writeGuidance(w, stableCmd, err.Error())

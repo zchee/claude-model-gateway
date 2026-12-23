@@ -73,10 +73,6 @@ func TestDoctorLegacyCauses(t *testing.T) {
 			log := f.log.String()
 			var got []string
 			for line := range strings.SplitSeq(log, "\n") {
-				if _, body, ok := strings.Cut(line, `migration history at "`); ok {
-					got = append(got, `migration history at "`+body)
-					continue
-				}
 				if !strings.Contains(line, " registers model-gateway@eigenwise-toolshed (") &&
 					!strings.Contains(line, " is the Node plugin's launcher.") &&
 					!strings.Contains(line, " is a Node gateway runtime file.") {

@@ -25,8 +25,6 @@ import (
 	"testing"
 
 	gocmp "github.com/google/go-cmp/cmp"
-
-	"github.com/zchee/claude-model-gateway/internal/migrate"
 )
 
 func TestSessionStartRefusesExistingUpdaterBeforeCreatingCommand(t *testing.T) {
@@ -54,7 +52,7 @@ func TestSessionStartRefusesExistingUpdaterBeforeCreatingCommand(t *testing.T) {
 	}
 }
 
-func TestPublisherRefusesNodeEvidenceWithHistory(t *testing.T) {
+func TestPublisherRefusesNodeEvidence(t *testing.T) {
 	tests := map[string]struct {
 		launcher, updater cpeTImage
 		cache, config     cpeTRegistry
@@ -79,15 +77,12 @@ func TestPublisherRefusesNodeEvidenceWithHistory(t *testing.T) {
 	}
 	layouts := []struct {
 		name     string
-		history  cpeTHistory
 		goHome   bool
 		noLegacy bool
 	}{
-		{"legacy only", cpeTNoHistory, false, false},
-		{"legacy only with a commit", cpeTCommitted, false, false},
-		{"both homes", cpeTNoHistory, true, false},
-		{"both homes with a legacy commit", cpeTCommitted, true, false},
-		{"legacy directory absent", cpeTNoHistory, false, true},
+		{"legacy only", false, false},
+		{"both homes", true, false},
+		{"legacy directory absent", false, true},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -100,7 +95,6 @@ func TestPublisherRefusesNodeEvidenceWithHistory(t *testing.T) {
 					if !layout.noLegacy {
 						sinsTMkdir(t, h.gatewayHome, 0o700)
 					}
-					cpeTPlaceHistory(t, h.gatewayHome, layout.history)
 					h.place(t, h.launcher, tt.launcher)
 					h.place(t, h.updater, tt.updater)
 					h.placeRegistry(t, h.cacheRegistry, tt.cache)
@@ -108,8 +102,6 @@ func TestPublisherRefusesNodeEvidenceWithHistory(t *testing.T) {
 					if layout.goHome {
 						goHome := filepath.Join(h.home, ".claude", "claude-model-gateway")
 						sinsTWrite(t, filepath.Join(goHome, "bin", "claude-model-gateway"), []byte("stable canary\n"), 0o755)
-						// Even invalid history at the Go child cannot veto an eligible legacy observation.
-						cpeTPlaceHistory(t, goHome, cpeTInvalid)
 					}
 					sinsTWrite(t, filepath.Join(h.home, ".claude", "settings.json"), []byte("{}\n"), 0o600)
 					sinsTWrite(t, h.breadcrumb, []byte("{}\n"), 0o600)
@@ -142,7 +134,7 @@ func TestPublisherRefusesNodeEvidenceWithHistory(t *testing.T) {
 						}
 						h.checkInput(t, "WithEligibleHome()", err, tt.wantInput)
 					case tt.wantLegacy:
-						if !errors.Is(err, migrate.ErrLegacy) {
+						if !errors.Is(err, ErrLegacy) {
 							t.Errorf("WithEligibleHome() = %v; want ErrLegacy", err)
 						}
 					case err != nil:

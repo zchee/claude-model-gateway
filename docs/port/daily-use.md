@@ -7,7 +7,7 @@ through `01aad938`. Later expectations are named with their own revisions and do
 applicable tree contains the named assertions, not that a run passed. **GAP**
 means a deterministic behavior, regression check or operator instruction is missing. **AFTER THE SWITCH** means
 provable only with real accounts, right after the switch, using the configured client. Rows count independently checkable
-behaviors, not individual names, requests or event records. See [the port plan](model-gateway-go-port.md#15-remaining-scope-daily-use-and-one-switch)
+behaviors, not individual names, requests or event records. See [the port plan](model-gateway-go-port.md#15-remaining-scope-daily-use)
 for landing evidence and failures retained in the record.
 
 References are relative to the Go repository.
@@ -62,12 +62,8 @@ See [scope and observation limits](#scope-and-observation-limits) for the linked
 | Full Claude/Codex/Grok windows in `context-window.json` | All three accept full; Codex saves the literal string (not a number or an absent key), and setting Claude back to full removes an earlier project cap. `internal/policy/settings_test.go:124` `TestWindowFlags` / `success: Claude full` (L135) [U]; `internal/policy/settings_test.go:124` `TestWindowFlags` / `success: Grok full` (L136) [U]; `internal/policy/settings_test.go:124` `TestWindowFlags` / `success: Codex full` (L137) [U]; `internal/cli/contextwindow/batch_validation_test.go:31` `TestWindowBatchValidation` / `success: full is saved as a string` (L206) [U]; `internal/cli/contextwindow/requires_project_process_test.go:27` `TestClaudeWindowRequiresProject` / `success: full removes the previously saved cap` (L149) [P] |
 | Project wiring, `wired-projects.json`, discovery switch | Repair registers a wired project once; registry reading selects valid project/file entries without rewriting the source; setup preserves authored values while adding local wiring. `env --write-project` wires the current project and prunes missing or non-directory entries or replaces a truncated or list-less registry; the refusal cases cover an oversized registry and an attempted write to settings registered after observation. Both leave the current settings and registry bytes unchanged; the late registration and its settings are preserved. `internal/cli/env/project_registry_process_test.go` `TestEnvWriteProjectRegistry` [P]; `internal/wiring/repair_context_test.go:501` `TestRepairContextParity` / `success: Repair registers a wired project once` (L515) [U]; `internal/wiring/registry_test.go:25` `TestProjectRegistry` / `success: mixed registrations` (L27) [U]; `internal/cli/setup/setup_process_test.go:350` `TestSetupAutomaticWiring` / `success: absent wiring preserves personal socket, pins, and cap while wiring local settings` (L445) [P]; `internal/pins/pins_test.go:369` `TestEnvBlock` / `success: default` (L371) [U] |
 | Linked home: historical daily maintenance | The pre-split fixtures covered launcher and breadcrumb publication, `env` wiring, reconcile and removal, updater argument forwarding, preservation of wiring, and launcher repair. Repairing a conflicting launcher is not part of the split layout: it refuses instead. `internal/cli/linked_config_commands_process_test.go` `TestConfigLinkHookPublication`, `TestConfigLinkEnvWiring`, `TestConfigLinkUpdater`, `TestConfigLinkEnsureRepairsLauncher` [P] |
-| Linked home: historical in-place migration without starting | The pre-split fixture observed a committed operation and replay without starting Go on either layout. `internal/cli/linked_config_guards_process_test.go` `TestConfigLinkKeepStopped` [P] |
-| Linked home: historical in-place migration with a real start | The pre-split fixture observed a committed start journal and a real supervisor and worker on both layouts, with the proxy listener disabled. Public `/healthz` matched the recorded supervisor PID and journal generation; the linked case checked the supervisor's physical project working directory. Teardown invoked `stop` and checked for remaining processes and listeners. `internal/cli/linked_config_migrate_start_process_test.go` `TestConfigLinkMigrationStart` [P] |
 
-The three linked-home rows cite the pre-split tests at `01aad938`, not the tests at the current checkout.
-The two in-place migration rows record historical fixture behavior. Public migration refuses every mode;
-these rows do not cover or authorize transferring, starting or rolling back a Node installation.
+The linked-home row cites the pre-split tests at `01aad938`, not the tests at the current checkout.
 
 ## AFTER THE SWITCH
 
@@ -127,9 +123,4 @@ separately authorized switch.
   home's ownership and mode checks. Setup, ensure and nested start refused a `worker-births` symlink before the
   orphan sweep; detached start handed off paths and assumed stable ancestry. Those observations do not verify the
   split layout.
-- In the pre-split fixture, `TestConfigLinkMigrationStart` observed a real start and invoked `stop` for teardown.
-  No historical linked-home row observed a fresh `status` after that start, Node invoking `ensure --quiet`,
-  standalone `start` or `recover`, invocation of `readiness-gate`, or refresh of an existing gateway-owned picker cache.
-- Keep using Node on a working installation. The [cutover runbook](cutover-runbook.md) is a historical record,
-  not an executable switch or rollback procedure. See the
-  [historical migration notes](model-gateway-go-port.md#open-points-of-the-migration-command).
+- Keep using Node on a working Node installation.

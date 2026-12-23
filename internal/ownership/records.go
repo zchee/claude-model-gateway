@@ -78,7 +78,7 @@ type Store struct {
 	anchor *configanchor.Anchor
 }
 
-// WithConfigAnchor scopes migration's record exclusion to the held state directory.
+// WithConfigAnchor scopes the record exclusion to the held state directory.
 func (s Store) WithConfigAnchor(anchor *configanchor.Anchor) Store {
 	s.anchor = anchor
 	return s

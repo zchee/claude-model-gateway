@@ -100,29 +100,28 @@ var errCpeTOperation = errors.New("operation failed under the lock")
 
 func TestCommandPublisherRecheck(t *testing.T) {
 	tests := map[string]struct {
-		history  cpeTHistory
 		launcher cpeTImage
 		// missingHome removes the home directory before the call.
 		missingHome bool
 		// hold is the flock another holder takes on the home directory before the call; zero takes none.
 		hold int
-		// withdrawBefore publishes a later rolled-back journal after an Eligible call allowed publication and before
+		// withdrawBefore places the Node command launcher after an Eligible call allowed publication and before
 		// WithEligibleHome.
 		withdrawBefore bool
 		operation      cpeTOperation
 		// wantRan is whether the operation runs; wantErr is the fixed diagnostic the error must hold.
 		wantRan bool
 		wantErr string
-		// wantHistoryErr requires an error whose *fs.PathError reports the gateway home.
-		wantHistoryErr bool
+		// wantLauncherErr requires an error whose *fs.PathError reports the command launcher.
+		wantLauncherErr bool
 	}{
 		// Catches a lock taken before eligibility is known, which would report busy for a legacy home.
 		"error: a legacy home is refused by the read-only preflight while another holder has the lock": {
 			launcher: cpeTNodeCommand, hold: syscall.LOCK_EX, wantErr: cpeTRefusal,
 		},
-		// Catches the same order for history that cannot be classified.
-		"error: invalid history is reported by the preflight while another holder has the lock": {
-			history: cpeTInvalid, hold: syscall.LOCK_EX, wantHistoryErr: true,
+		// Catches the same order for a launcher that cannot be read.
+		"error: an unreadable launcher is reported by the preflight while another holder has the lock": {
+			launcher: cpeTDirectory, hold: syscall.LOCK_EX, wantLauncherErr: true,
 		},
 		// Catches a lock that waits for the holder, a lock kept in a sidecar file, and a process-local mutex.
 		"error: an exclusive holder of the home directory is not ignored": {
@@ -146,7 +145,7 @@ func TestCommandPublisherRecheck(t *testing.T) {
 		},
 		// Catches eligibility remembered from an earlier answer. This row does not reach the re-read under the lock.
 		"error: eligibility withdrawn before the call is seen": {
-			history: cpeTCommitted, withdrawBefore: true, wantErr: cpeTRefusal,
+			withdrawBefore: true, wantErr: cpeTRefusal,
 		},
 		// The admitted anchor still names the moved inode, not the new directory at the home's path.
 		"error: a home replaced under the lock refuses Go state initialization": {
@@ -164,7 +163,6 @@ func TestCommandPublisherRecheck(t *testing.T) {
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
 			h := cpeTNewHome(t)
-			cpeTPlaceHistory(t, h.gatewayHome, tt.history)
 			h.place(t, h.launcher, tt.launcher)
 			if tt.missingHome {
 				if err := os.Remove(h.home); err != nil {
@@ -177,7 +175,7 @@ func TestCommandPublisherRecheck(t *testing.T) {
 				if allowed, err := cpeTEligibleCall(t, resolver); !allowed || err != nil {
 					t.Fatalf("Eligible() before the change = %v, %v; want true, nil", allowed, err)
 				}
-				cpeTJournal(t, h.gatewayHome, cpeTLatest, cpeTKeepManifest, cpeTRolledBackEvents())
+				h.place(t, h.launcher, cpeTNodeCommand)
 			}
 			before := cpeTTree(t, h.root)
 
@@ -256,11 +254,11 @@ func TestCommandPublisherRecheck(t *testing.T) {
 				t.Errorf("WithEligibleHome() ran the operation: %v; want %v", ran, tt.wantRan)
 			}
 			switch {
-			case tt.wantHistoryErr:
+			case tt.wantLauncherErr:
 				if err == nil {
-					t.Errorf("WithEligibleHome() = nil; want an error reporting the gateway home %s", h.gatewayHome)
+					t.Errorf("WithEligibleHome() = nil; want an error reporting the command launcher %s", h.launcher)
 				}
-				h.checkInput(t, "WithEligibleHome()", err, cpeTInputHistory)
+				h.checkInput(t, "WithEligibleHome()", err, cpeTInputLauncher)
 			case tt.wantErr == cpeTBusy || tt.wantErr == cpeTLockFailed:
 				cpeTCheckDiagnostic(t, "WithEligibleHome()", err, tt.wantErr, h.home, h.competitors()...)
 			case tt.wantErr == cpeTRefusal:

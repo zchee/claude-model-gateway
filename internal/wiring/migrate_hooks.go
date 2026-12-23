@@ -405,7 +405,7 @@ func hookFormsForHome(gatewayHome string) (hookForms, error) {
 		return hookForms{}, errors.New("gateway home is empty")
 	}
 	// Historical rewrites used a single install directory for both commands, and the binary they installed there
-	// carried the name an earlier release used, which the migration engine still requires.
+	// carried the name an earlier release used.
 	forms, err := hookFormsForHomes(gatewayHome, gatewayHome)
 	if err != nil {
 		return hookForms{}, err

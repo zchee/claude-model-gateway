@@ -26,7 +26,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -63,115 +62,40 @@ func cpeTCheckDiagnostic(t *testing.T, call string, err error, phrase, want stri
 	}
 }
 
-// pmsTOutcome is what a migration-state row expects from Eligible, WithEligibleHome and PublishCommand.
+// pmsTOutcome is what a row expects from Eligible, WithEligibleHome and PublishCommand.
 type pmsTOutcome int
 
 const (
 	pmsTRefused pmsTOutcome = iota
-	pmsTError
 	pmsTPublishes
 )
 
-// pmsTActiveReverseEvents is a forward migration that entered rollback without reaching a terminal rolled-back record.
-func pmsTActiveReverseEvents() string {
-	return cpeTEvents(slices.Concat(cpeTKeepForward, cpeTKeepRollback[:2])...)
-}
-
-// pmsTTornAppendEvents is a committed log followed by an incomplete appended line with no trailing newline.
-func pmsTTornAppendEvents() string {
-	return cpeTEvents(cpeTKeepForward...) + `{"seq":13,"action":"intent"`
-}
-
-func TestPublisherMigrationState(t *testing.T) {
+func TestPublisherHomeState(t *testing.T) {
 	tests := map[string]struct {
 		setup   func(t *testing.T, h *cpeTHome)
 		outcome pmsTOutcome
 	}{
-		"success: legacy command launcher without history refuses before creating gateway directories": {
+		"success: legacy command launcher refuses before creating gateway directories": {
 			setup: func(t *testing.T, h *cpeTHome) {
 				h.place(t, h.launcher, cpeTNodeCommand)
 			},
 			outcome: pmsTRefused,
 		},
-		"success: legacy registry entry without history refuses before creating gateway directories": {
+		"success: legacy registry entry refuses before creating gateway directories": {
 			setup: func(t *testing.T, h *cpeTHome) {
 				h.placeRegistry(t, h.configRegistry, cpeTRegistry{data: cpeTRegistryLegacy})
 			},
 			outcome: pmsTRefused,
 		},
-		"success: latest active forward journal after an older commit refuses before writing": {
-			setup: func(t *testing.T, h *cpeTHome) {
-				cpeTPlaceHistory(t, h.gatewayHome, cpeTPending)
-			},
-			outcome: pmsTRefused,
-		},
-		"success: active reverse journal alone refuses before writing": {
-			setup: func(t *testing.T, h *cpeTHome) {
-				cpeTJournal(t, h.gatewayHome, cpeTLatest, cpeTKeepManifest, pmsTActiveReverseEvents())
-			},
-			outcome: pmsTRefused,
-		},
-		"success: latest active reverse journal after an older commit refuses before writing": {
-			setup: func(t *testing.T, h *cpeTHome) {
-				cpeTPlaceHistory(t, h.gatewayHome, cpeTCommitted)
-				cpeTJournal(t, h.gatewayHome, cpeTLatest, cpeTKeepManifest, pmsTActiveReverseEvents())
-			},
-			outcome: pmsTRefused,
-		},
-		"success: latest incomplete-append journal after an older commit refuses before writing": {
-			setup: func(t *testing.T, h *cpeTHome) {
-				cpeTPlaceHistory(t, h.gatewayHome, cpeTCommitted)
-				cpeTJournal(t, h.gatewayHome, cpeTLatest, cpeTKeepManifest, pmsTTornAppendEvents())
-			},
-			outcome: pmsTRefused,
-		},
-		"success: latest rolled-back journal after an older commit refuses before writing": {
-			setup: func(t *testing.T, h *cpeTHome) {
-				cpeTPlaceHistory(t, h.gatewayHome, cpeTCommitted)
-				cpeTJournal(t, h.gatewayHome, cpeTLatest, cpeTKeepManifest, cpeTRolledBackEvents())
-			},
-			outcome: pmsTRefused,
-		},
-		"error: invalid history names gateway home before checking malformed registry or Node launcher": {
-			setup: func(t *testing.T, h *cpeTHome) {
-				cpeTPlaceHistory(t, h.gatewayHome, cpeTInvalid)
-				h.placeRegistry(t, h.configRegistry, cpeTRegistry{data: cpeTRegistryTruncated})
-				h.place(t, h.launcher, cpeTNodeCommand)
-			},
-			outcome: pmsTError,
-		},
-		"error: ambiguous older unfinished history reports gateway home before checking legacy registry": {
-			setup: func(t *testing.T, h *cpeTHome) {
-				cpeTJournal(t, h.gatewayHome, cpeTOlder, cpeTKeepManifest, cpeTEvents(cpeTKeepForward[0]))
-				cpeTJournal(t, h.gatewayHome, cpeTLatest, cpeTKeepManifest, cpeTEvents(cpeTKeepForward...))
-				h.placeRegistry(t, h.cacheRegistry, cpeTRegistry{data: cpeTRegistryLegacy})
-			},
-			outcome: pmsTError,
-		},
-		"error: unreadable non-directory migration root reports gateway home before checking malformed registry": {
-			setup: func(t *testing.T, h *cpeTHome) {
-				sinsTWrite(t, filepath.Join(h.gatewayHome, "migration"), []byte("not a directory\n"), 0o600)
-				h.placeRegistry(t, h.cacheRegistry, cpeTRegistry{data: cpeTRegistryTruncated})
-				h.place(t, h.launcher, cpeTNodeCommand)
-			},
-			outcome: pmsTError,
-		},
+
 		"success: fresh home with uninstalled Go plugin renders two launchers and publishes without breadcrumb": {
 			setup:   func(*testing.T, *cpeTHome) {},
 			outcome: pmsTPublishes,
 		},
-		"error: latest committed journal after older rollback does not override Node evidence": {
-			setup: func(t *testing.T, h *cpeTHome) {
-				cpeTJournal(t, h.gatewayHome, cpeTOlder, cpeTKeepManifest, cpeTRolledBackEvents())
-				cpeTJournal(t, h.gatewayHome, cpeTLatest, cpeTKeepManifest, cpeTEvents(cpeTKeepForward...))
-				h.placeRegistry(t, h.configRegistry, cpeTRegistry{data: cpeTRegistryLegacy})
-				h.place(t, h.launcher, cpeTNodeCommand)
-			},
-			outcome: pmsTRefused,
-		},
+
 		"success: uninstalled Go plugin publication beside an existing breadcrumb leaves the breadcrumb untouched": {
 			setup: func(t *testing.T, h *cpeTHome) {
-				cpeTPlaceHistory(t, h.gatewayHome, cpeTCommitted)
+				sinsTMkdir(t, h.gatewayHome, 0o700)
 				sinsTWrite(t, h.breadcrumb, []byte(`{"schemaVersion":1,"name":"model-gateway"}`+"\n"), 0o600)
 			},
 			outcome: pmsTPublishes,
@@ -204,26 +128,6 @@ func TestPublisherMigrationState(t *testing.T) {
 				}
 				cpeTCheckRefusal(t, "WithEligibleHome()", werr)
 				cpeTUnchanged(t, "WithEligibleHome() refusal", h.root, before)
-			case pmsTError:
-				if allowed || err == nil {
-					t.Errorf("Eligible() = %v, %v; want false and an invalid-history error", allowed, err)
-				}
-				h.checkInput(t, "Eligible()", err, cpeTInputHistory)
-				if err != nil && !strings.Contains(err.Error(), "migration") {
-					t.Errorf("Eligible() = %v; want diagnostic naming invalid migration history", err)
-				}
-				cpeTUnchanged(t, "Eligible() error", h.root, before)
-
-				ran := false
-				werr := cpeTWithEligibleHomeCall(t, t.Context(), resolver, func(ctx context.Context) error {
-					ran = true
-					return cpeTInitializeGoState(ctx, resolver)
-				})
-				if ran || werr == nil {
-					t.Errorf("WithEligibleHome() ran=%v err=%v; want no run and an error", ran, werr)
-				}
-				h.checkInput(t, "WithEligibleHome()", werr, cpeTInputHistory)
-				cpeTUnchanged(t, "WithEligibleHome() error", h.root, before)
 			case pmsTPublishes:
 				if !allowed || err != nil {
 					t.Fatalf("Eligible() = %v, %v; want true, nil", allowed, err)
@@ -274,7 +178,7 @@ func TestPublisherMigrationState(t *testing.T) {
 func pmsTRunConcurrentContenders(t *testing.T) {
 	t.Helper()
 	h := cpeTNewHome(t)
-	cpeTPlaceHistory(t, h.gatewayHome, cpeTCommitted)
+	sinsTMkdir(t, h.gatewayHome, 0o700)
 	cpeTAge(t, h.root)
 	before := cpeTTree(t, h.root)
 

@@ -25,7 +25,6 @@ import (
 	"testing"
 
 	"github.com/zchee/claude-model-gateway/internal/configanchor"
-	"github.com/zchee/claude-model-gateway/internal/migrate"
 	"github.com/zchee/claude-model-gateway/internal/paths"
 )
 
@@ -37,24 +36,19 @@ func TestPublisherRechecksInputsUnderHomeLock(t *testing.T) {
 	}{
 		"error: a Node command arrives after preflight": {
 			change:  func(t *testing.T, h *cpeTHome) { h.place(t, h.launcher, cpeTNodeCommand) },
-			wantErr: migrate.ErrLegacy,
+			wantErr: ErrLegacy,
 		},
 		"error: a Node updater arrives after preflight": {
 			change:  func(t *testing.T, h *cpeTHome) { h.place(t, h.updater, cpeTNodeUpdater) },
-			wantErr: migrate.ErrLegacy,
+			wantErr: ErrLegacy,
 		},
 		"error: Node is registered after preflight": {
 			change: func(t *testing.T, h *cpeTHome) {
 				h.placeRegistry(t, h.configRegistry, cpeTRegistry{data: cpeTRegistryLegacy})
 			},
-			wantErr: migrate.ErrLegacy,
+			wantErr: ErrLegacy,
 		},
-		"error: rollback history arrives after preflight": {
-			change: func(t *testing.T, h *cpeTHome) {
-				cpeTJournal(t, h.gatewayHome, cpeTLatest, cpeTKeepManifest, cpeTRolledBackEvents())
-			},
-			wantErr: migrate.ErrLegacy,
-		},
+
 		"error: a registry becomes malformed after preflight": {
 			change: func(t *testing.T, h *cpeTHome) {
 				h.placeRegistry(t, h.configRegistry, cpeTRegistry{data: cpeTRegistryTruncated})
@@ -84,7 +78,7 @@ func TestPublisherRechecksInputsUnderHomeLock(t *testing.T) {
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
 			h := cpeTNewHome(t)
-			cpeTPlaceHistory(t, h.gatewayHome, cpeTCommitted)
+			sinsTMkdir(t, h.gatewayHome, 0o700)
 			sinsTMkdir(t, filepath.Join(h.home, ".claude", "claude-model-gateway"), 0o700)
 			sinsTMkdir(t, filepath.Dir(h.configRegistry), 0o700)
 			var atChange map[string]cpeTEntry

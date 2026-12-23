@@ -26,7 +26,6 @@ import (
 	gocmp "github.com/google/go-cmp/cmp"
 
 	"github.com/zchee/claude-model-gateway/internal/configanchor"
-	"github.com/zchee/claude-model-gateway/internal/migrate"
 	"github.com/zchee/claude-model-gateway/internal/paths"
 )
 
@@ -51,7 +50,7 @@ func TestLegacyRegistryScopeDisplay(t *testing.T) {
 			install := filepath.Join(h.root, "missing")
 			h.placeRegistry(t, h.cacheRegistry, cpeTRegistry{data: fmt.Sprintf(`{"plugins":{"model-gateway@eigenwise-toolshed":[{%s"installPath":%q}]}}`, tc.field, install)})
 			err := CheckLegacy(t.Context(), h.resolver())
-			if !errors.Is(err, migrate.ErrLegacy) {
+			if !errors.Is(err, ErrLegacy) {
 				t.Fatalf("CheckLegacy() = %v, want legacy refusal", err)
 			}
 			want := fmt.Sprintf("%q registers model-gateway@eigenwise-toolshed (scope %s, install path %q is missing)", h.cacheRegistry, tc.want, install)
@@ -108,7 +107,7 @@ func TestLegacyCauseDetails(t *testing.T) {
 		more bool
 	}{
 		"success: an unobserved sentinel supplies no details": {
-			wrap: func(error) error { return migrate.ErrLegacy },
+			wrap: func(error) error { return ErrLegacy },
 		},
 		"success: an evaluated refusal retains details through wrapping and joining": {
 			wrap: func(err error) error { return errors.Join(errors.New("other failure"), fmt.Errorf("verify: %w", err)) },
@@ -119,12 +118,12 @@ func TestLegacyCauseDetails(t *testing.T) {
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
 			refusal := &legacyInstallationError{first: legacyCause{kind: legacyRuntime, path: "/legacy/guardian.pid"}, more: true}
-			if refusal.Error() != migrate.LegacyInstallationMessage {
-				t.Errorf("refusal message = %q, want %q", refusal, migrate.LegacyInstallationMessage)
+			if refusal.Error() != LegacyInstallationMessage {
+				t.Errorf("refusal message = %q, want %q", refusal, LegacyInstallationMessage)
 			}
 			err := tc.wrap(refusal)
-			if !errors.Is(err, migrate.ErrLegacy) {
-				t.Errorf("%v does not match migrate.ErrLegacy", err)
+			if !errors.Is(err, ErrLegacy) {
+				t.Errorf("%v does not match ErrLegacy", err)
 			}
 			got, more := FormatLegacyCause(err)
 			if diff := gocmp.Diff(tc.want, got); diff != "" || more != tc.more {
@@ -136,12 +135,10 @@ func TestLegacyCauseDetails(t *testing.T) {
 
 func TestCollectLegacyCauses(t *testing.T) {
 	tests := map[string]struct {
-		pinned  bool
-		history cpeTHistory
-		state   string
+		pinned bool
 	}{
-		"success: an initial history veto does not collect later evidence": {history: cpeTRolledBack, state: "rolled-back"},
-		"success: a pinned registry veto stops before reading history":     {pinned: true, history: cpeTPending, state: "unfinished"},
+		"success: admission names the first of several causes":            {},
+		"success: a pinned registry veto does not collect later evidence": {pinned: true},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -160,7 +157,6 @@ func TestCollectLegacyCauses(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			cpeTPlaceHistory(t, h.gatewayHome, tc.history)
 			install := filepath.Join(h.root, "missing")
 			row := fmt.Sprintf(`{"plugins":{"model-gateway@eigenwise-toolshed":[{"scope":"user","installPath":%q}]}}`, install)
 			h.placeRegistry(t, h.cacheRegistry, cpeTRegistry{data: row})
@@ -174,7 +170,6 @@ func TestCollectLegacyCauses(t *testing.T) {
 				sinsTWrite(t, path, nil, 0o600)
 			}
 			want := []string{
-				fmt.Sprintf("migration history at %q is %s", filepath.Join(h.gatewayHome, "migration"), tc.state),
 				fmt.Sprintf("%q registers model-gateway@eigenwise-toolshed (scope user, install path %q is missing)", h.cacheRegistry, install),
 				fmt.Sprintf("%q registers model-gateway@eigenwise-toolshed (scope user, install path %q is missing)", h.configRegistry, install),
 				fmt.Sprintf("%q is the Node plugin's launcher", h.launcher),
@@ -183,16 +178,12 @@ func TestCollectLegacyCauses(t *testing.T) {
 				fmt.Sprintf("%q is a Node gateway runtime file", stop),
 				fmt.Sprintf("%q is a Node gateway runtime file", proxy),
 			}
-			first := want[0]
-			if tc.pinned {
-				first = want[1]
-			}
-			if err := CheckLegacy(ctx, r); !errors.Is(err, migrate.ErrLegacy) {
+			if err := CheckLegacy(ctx, r); !errors.Is(err, ErrLegacy) {
 				t.Errorf("CheckLegacy() = %v, want legacy refusal", err)
 			} else {
 				got, more := FormatLegacyCause(err)
-				if diff := gocmp.Diff(first, got); diff != "" || more {
-					t.Errorf("first cause (-want +got):\n%s\nmore = %t, want false", diff, more)
+				if diff := gocmp.Diff(want[0], got); diff != "" || more == tc.pinned {
+					t.Errorf("first cause (-want +got):\n%s\nmore = %t, want %t", diff, more, !tc.pinned)
 				}
 			}
 			if diff := gocmp.Diff(want, CollectLegacyCauses(ctx, r)); diff != "" {
@@ -225,7 +216,7 @@ func TestLegacyRuntimeObservationStopsAtFirstPresentEntry(t *testing.T) {
 			var attempted []string
 			ctx := context.WithValue(t.Context(), runtimeEntryObserverKey{}, func(name string) { attempted = append(attempted, name) })
 			err := CheckLegacy(ctx, h.resolver())
-			if !errors.Is(err, migrate.ErrLegacy) {
+			if !errors.Is(err, ErrLegacy) {
 				t.Fatalf("CheckLegacy() = %v, want legacy refusal", err)
 			}
 			want := fmt.Sprintf("%q is a Node gateway runtime file", path)
@@ -301,7 +292,7 @@ func TestLegacyRegistryStatusIsObservedForDisplayedRows(t *testing.T) {
 				got = CollectLegacyCauses(t.Context(), h.resolver())
 			} else {
 				err := CheckLegacy(t.Context(), h.resolver())
-				if !errors.Is(err, migrate.ErrLegacy) {
+				if !errors.Is(err, ErrLegacy) {
 					t.Fatalf("CheckLegacy() = %v, want legacy refusal", err)
 				}
 				if len(checked) != 0 {

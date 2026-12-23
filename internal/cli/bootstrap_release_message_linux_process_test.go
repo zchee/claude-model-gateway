@@ -36,8 +36,8 @@ const (
 	bhTNothing bhTUnderLock = iota
 	// bhTCancel: the command's context is cancelled under the lock.
 	bhTCancel
-	// bhTCheckError: an entry that is not a journal appears in the migration root under the lock, so the eligibility
-	// check repeated there fails.
+	// bhTCheckError: a directory appears at the legacy launcher's name under the lock, so the eligibility check repeated
+	// there fails.
 	bhTCheckError
 )
 
@@ -46,7 +46,7 @@ const (
 // the command exits 1, prints nothing on stdout, and prints on stderr exactly one line, "model-gateway: cannot release
 // model-gateway publication at <home>: <the unlock's errno>", followed, when something else failed under the lock, by
 // "; " and that failure's complete error, and ended by one LF. An eligibility error found under the lock keeps its own
-// "verify <compatibility directory>: <cause>" there, and the default state directory is not created.
+// "verify <launcher>: <cause>" there, and the default state directory is not created.
 //
 // The unlock is made to fail from the first lookup the command makes while a fresh flock of the home is refused, as in
 // TestPublicationReleaseFailureDiagnostics. The default state directory is absent in every case, so the bootstrap takes
@@ -56,8 +56,8 @@ const (
 func TestBootstrapReleaseFailureDiagnostics(t *testing.T) {
 	tests := map[string]struct {
 		underLock bhTUnderLock
-		// legacyPresent pre-creates the configuration directory, the compatibility directory and its empty migration
-		// root. Otherwise the home is empty.
+		// legacyPresent pre-creates the configuration directory and the empty compatibility directory. Otherwise the home
+		// is empty.
 		legacyPresent bool
 	}{
 		// Catches the failed release printed as the bare errno, without the release prefix or the home.
@@ -79,9 +79,9 @@ func TestBootstrapReleaseFailureDiagnostics(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			f := plmTNewFixture(t)
 			goHome := filepath.Join(f.home, ".claude", "claude-model-gateway")
-			migrationRoot := filepath.Join(f.gatewayHome, "migration")
+			launcher := filepath.Join(f.gatewayHome, plmTLauncherName)
 			if tt.legacyPresent {
-				for _, dir := range []string{filepath.Join(f.home, ".claude"), f.gatewayHome, migrationRoot} {
+				for _, dir := range []string{filepath.Join(f.home, ".claude"), f.gatewayHome} {
 					if err := os.Mkdir(dir, 0o700); err != nil {
 						t.Fatalf("fixture: create %s: %v", dir, err)
 					}
@@ -102,7 +102,7 @@ func TestBootstrapReleaseFailureDiagnostics(t *testing.T) {
 				case bhTCancel:
 					cancel()
 				case bhTCheckError:
-					fixtureErr = os.Mkdir(filepath.Join(migrationRoot, plmTBogusEntry), 0o700)
+					fixtureErr = os.Mkdir(launcher, 0o700)
 				}
 			}}
 
@@ -125,7 +125,7 @@ func TestBootstrapReleaseFailureDiagnostics(t *testing.T) {
 			case bhTCancel:
 				stderr += "; " + context.Canceled.Error()
 			case bhTCheckError:
-				stderr += "; " + plmTVerifyOp + " " + f.gatewayHome + ": " + plmTBogusCause
+				stderr += "; " + plmTVerifyOp + " " + launcher + ": " + plmTNotFileCause
 			}
 			want := plmTOutcome{Code: 1, Stderr: stderr + "\n"}
 			if diff := gocmp.Diff(want, got); diff != "" {

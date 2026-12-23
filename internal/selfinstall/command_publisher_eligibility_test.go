@@ -19,11 +19,9 @@ package selfinstall
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -32,183 +30,12 @@ import (
 	gocmp "github.com/google/go-cmp/cmp"
 
 	"github.com/zchee/claude-model-gateway/internal/configanchor"
-	"github.com/zchee/claude-model-gateway/internal/migrate"
 	"github.com/zchee/claude-model-gateway/internal/paths"
-)
-
-// The journals below are built from the migration reader's own accepted fixtures: the item descriptors and events are
-// copied from them byte for byte, and the builders encode them as those fixtures do. No journal is interpreted here;
-// each is only placed where the predicate reads it, and the shared reader is the only one that evaluates it.
-
-// Digests of the synthetic images. The reader validates syntax and
-// transitions only, so these need not be the digests of real files.
-var (
-	cpeTStableBefore   = strings.Repeat("a", 64)
-	cpeTStableAfter    = strings.Repeat("b", 64)
-	cpeTLauncherBefore = strings.Repeat("c", 64)
-	cpeTLauncherAfter  = strings.Repeat("d", 64)
-	cpeTUpdaterAfter   = strings.Repeat("e", 64)
-	cpeTSettingsBefore = strings.Repeat("f", 64)
-	cpeTSettingsAfter  = strings.Repeat("1", 64)
-)
-
-// cpeTEmptyDigest is the SHA-256 of zero bytes: an empty regular file.
-const cpeTEmptyDigest = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-
-// Item descriptors without their id, in the exact journal encoding. The
-// stable binary is Home/.claude/model-gateway/bin/model-gateway.
-var (
-	cpeTItemStable   = `"role":"stable","path":"/home/u/.claude/model-gateway/bin/model-gateway","target":"/home/u/.claude/model-gateway/bin/model-gateway","link":null,"aliases":[],"linkGroup":0,"before":{"kind":"regular","mode":493,"sha256":"` + cpeTStableBefore + `"},"after":{"kind":"regular","mode":493,"sha256":"` + cpeTStableAfter + `"}`
-	cpeTItemLauncher = `"role":"launcher","path":"/home/u/.claude/model-gateway/model-gateway.js","target":"/home/u/.claude/model-gateway/model-gateway.js","link":null,"aliases":[],"linkGroup":0,"before":{"kind":"regular","mode":384,"sha256":"` + cpeTLauncherBefore + `"},"after":{"kind":"regular","mode":384,"sha256":"` + cpeTLauncherAfter + `"}`
-	cpeTItemUpdater  = `"role":"updater","path":"/home/u/.claude/model-gateway/update.js","target":"/home/u/.claude/model-gateway/update.js","link":null,"aliases":[],"linkGroup":0,"before":{"kind":"absent","mode":0,"sha256":null},"after":{"kind":"regular","mode":384,"sha256":"` + cpeTUpdaterAfter + `"}`
-	cpeTItemSettings = `"role":"settings","path":"/home/u/.claude/settings.json","target":"/home/u/dotfiles/claude/settings.json","link":"../dotfiles/claude/settings.json","aliases":[],"linkGroup":0,"before":{"kind":"regular","mode":420,"sha256":"` + cpeTSettingsBefore + `"},"after":{"kind":"regular","mode":420,"sha256":"` + cpeTSettingsAfter + `"}`
-	cpeTItemMarker   = `"role":"marker","path":"/home/u/.local/state/model-gateway/intentionally-stopped.json","target":"/home/u/.local/state/model-gateway/intentionally-stopped.json","link":null,"aliases":[],"linkGroup":0,"before":{"kind":"regular","mode":384,"sha256":"` + cpeTEmptyDigest + `"},"after":{"kind":"regular","mode":384,"sha256":"` + cpeTEmptyDigest + `"}`
-)
-
-// cpeTManifestOf encodes a manifest whose items are numbered from one in
-// the given order.
-func cpeTManifestOf(endState string, items ...string) string {
-	var b strings.Builder
-	b.WriteString(`{"schema":1,"endState":"` + endState + `","oldCLI":"/home/u/.npm-global/lib/node_modules/model-gateway/cli.js","projectDir":"/home/u/work/project","items":[`)
-	for i, item := range items {
-		if i > 0 {
-			b.WriteString(",")
-		}
-		fmt.Fprintf(&b, `{"id":%d,%s}`, i+1, item)
-	}
-	b.WriteString("]}\n")
-	return b.String()
-}
-
-// cpeTKeepManifest is a keep-stopped manifest: a stable binary replaced in
-// place, a launcher rewritten, an updater created where none existed, a
-// settings file reached through a symlink, and an empty stop marker kept as
-// it was.
-var cpeTKeepManifest = cpeTManifestOf("keep-stopped", cpeTItemStable, cpeTItemLauncher, cpeTItemUpdater, cpeTItemSettings, cpeTItemMarker)
-
-// cpeTEvent is one events.jsonl record; an empty digest or generation is
-// written as null.
-type cpeTEvent struct {
-	seq        int
-	action, op string
-	item       int
-	pre, post  string
-	generation string
-}
-
-func cpeTNullable(s string) string {
-	if s == "" {
-		return "null"
-	}
-	return `"` + s + `"`
-}
-
-func cpeTEvents(events ...cpeTEvent) string {
-	var b strings.Builder
-	for _, e := range events {
-		fmt.Fprintf(&b, `{"seq":%d,"action":"%s","op":"%s","item":%d,"pre":%s,"post":%s,"generation":%s}`+"\n",
-			e.seq, e.action, e.op, e.item, cpeTNullable(e.pre), cpeTNullable(e.post), cpeTNullable(e.generation))
-	}
-	return b.String()
-}
-
-// cpeTKeepForward is a complete keep-stopped forward migration: every item
-// in manifest order, then the commit.
-var cpeTKeepForward = []cpeTEvent{
-	{1, "intent", "install", 1, cpeTStableBefore, cpeTStableAfter, ""},
-	{2, "done", "install", 1, cpeTStableBefore, cpeTStableAfter, ""},
-	{3, "intent", "publish", 2, cpeTLauncherBefore, cpeTLauncherAfter, ""},
-	{4, "done", "publish", 2, cpeTLauncherBefore, cpeTLauncherAfter, ""},
-	{5, "intent", "publish", 3, "", cpeTUpdaterAfter, ""},
-	{6, "done", "publish", 3, "", cpeTUpdaterAfter, ""},
-	{7, "intent", "settings", 4, cpeTSettingsBefore, cpeTSettingsAfter, ""},
-	{8, "done", "settings", 4, cpeTSettingsBefore, cpeTSettingsAfter, ""},
-	{9, "intent", "marker", 5, cpeTEmptyDigest, cpeTEmptyDigest, ""},
-	{10, "done", "marker", 5, cpeTEmptyDigest, cpeTEmptyDigest, ""},
-	{11, "intent", "commit", 0, "", "", ""},
-	{12, "done", "commit", 0, "", "", ""},
-}
-
-// cpeTKeepRollback continues cpeTKeepForward with an operator reverse: one
-// restore per effected item in reverse order, the no-op marker included, then
-// the terminal pair. A keep-stopped journal has no stop effect.
-var cpeTKeepRollback = []cpeTEvent{
-	{13, "intent", "reverse", 0, "", "", ""},
-	{14, "done", "reverse", 0, "", "", ""},
-	{15, "intent", "restore", 5, cpeTEmptyDigest, cpeTEmptyDigest, ""},
-	{16, "done", "restore", 5, cpeTEmptyDigest, cpeTEmptyDigest, ""},
-	{17, "intent", "restore", 4, cpeTSettingsAfter, cpeTSettingsBefore, ""},
-	{18, "done", "restore", 4, cpeTSettingsAfter, cpeTSettingsBefore, ""},
-	{19, "intent", "restore", 3, cpeTUpdaterAfter, "", ""},
-	{20, "done", "restore", 3, cpeTUpdaterAfter, "", ""},
-	{21, "intent", "restore", 2, cpeTLauncherAfter, cpeTLauncherBefore, ""},
-	{22, "done", "restore", 2, cpeTLauncherAfter, cpeTLauncherBefore, ""},
-	{23, "intent", "restore", 1, cpeTStableAfter, cpeTStableBefore, ""},
-	{24, "done", "restore", 1, cpeTStableAfter, cpeTStableBefore, ""},
-	{25, "intent", "rolled-back", 0, "", "", ""},
-	{26, "done", "rolled-back", 0, "", "", ""},
-}
-
-// Published journal names, oldest first.
-const (
-	cpeTOlder  = "20261101T000000.000000001Z"
-	cpeTLatest = "20261128T060000.000000001Z"
 )
 
 // cpeTRefusal is the refusal WithEligibleHome reports for a home whose history or legacy installation forbids
 // publication.
 const cpeTRefusal = "model-gateway: legacy installation detected; keep using the Node plugin."
-
-// cpeTHistory is the published migration history placed in one state directory.
-type cpeTHistory int
-
-const (
-	// cpeTNoHistory places nothing; the state directory need not exist.
-	cpeTNoHistory cpeTHistory = iota
-	// cpeTCommitted is one complete keep-stopped migration.
-	cpeTCommitted
-	// cpeTRolledBack is one keep-stopped migration reversed to its terminal rollback.
-	cpeTRolledBack
-	// cpeTPending is an older commit followed by a later journal whose install intent is still open.
-	cpeTPending
-	// cpeTInvalid is an older commit followed by a later journal whose manifest is cut in half.
-	cpeTInvalid
-)
-
-// cpeTRolledBackEvents is the event log of a keep-stopped migration reversed to its terminal rollback.
-func cpeTRolledBackEvents() string {
-	return cpeTEvents(slices.Concat(cpeTKeepForward, cpeTKeepRollback)...)
-}
-
-// cpeTJournal publishes one journal of ordinary private files in the migration root below stateDir.
-func cpeTJournal(t *testing.T, stateDir, name, manifest, events string) {
-	t.Helper()
-	dir := filepath.Join(stateDir, "migration", name)
-	sinsTMkdir(t, dir, 0o700)
-	sinsTWrite(t, filepath.Join(dir, "manifest.json"), []byte(manifest), 0o600)
-	sinsTWrite(t, filepath.Join(dir, "events.jsonl"), []byte(events), 0o600)
-}
-
-// cpeTPlaceHistory publishes the journals of kind below stateDir.
-func cpeTPlaceHistory(t *testing.T, stateDir string, kind cpeTHistory) {
-	t.Helper()
-	committed := cpeTEvents(cpeTKeepForward...)
-	switch kind {
-	case cpeTNoHistory:
-	case cpeTCommitted:
-		cpeTJournal(t, stateDir, cpeTOlder, cpeTKeepManifest, committed)
-	case cpeTRolledBack:
-		cpeTJournal(t, stateDir, cpeTOlder, cpeTKeepManifest, cpeTRolledBackEvents())
-	case cpeTPending:
-		cpeTJournal(t, stateDir, cpeTOlder, cpeTKeepManifest, committed)
-		cpeTJournal(t, stateDir, cpeTLatest, cpeTKeepManifest, cpeTEvents(cpeTKeepForward[0]))
-	case cpeTInvalid:
-		cpeTJournal(t, stateDir, cpeTOlder, cpeTKeepManifest, committed)
-		cpeTJournal(t, stateDir, cpeTLatest, cpeTKeepManifest[:len(cpeTKeepManifest)/2], "")
-	default:
-		t.Fatalf("fixture: unknown history %d", kind)
-	}
-}
 
 // Registry documents. The legacy entry is the installed-plugin record the registry reader's own tests use.
 const (
@@ -402,20 +229,16 @@ func (h *cpeTHome) placeRegistry(t *testing.T, path string, reg cpeTRegistry) {
 
 // Inputs an error can name.
 const (
-	cpeTInputHistory  = "history"
 	cpeTInputCache    = "cache registry"
 	cpeTInputConfig   = "config registry"
 	cpeTInputLauncher = "launcher"
 	cpeTInputUpdater  = "updater"
 )
 
-// input returns the absolute path an error about role must name. A history error names the normal gateway home,
-// never a journal inside it or the state override.
+// input returns the absolute path an error about role must name.
 func (h *cpeTHome) input(t *testing.T, role string) string {
 	t.Helper()
 	switch role {
-	case cpeTInputHistory:
-		return h.gatewayHome
 	case cpeTInputCache:
 		return h.cacheRegistry
 	case cpeTInputConfig:
@@ -562,8 +385,6 @@ func cpeTUnchanged(t *testing.T, call, root string, before map[string]cpeTEntry)
 
 func TestCommandPublisherEligibility(t *testing.T) {
 	tests := map[string]struct {
-		// normal is the history at the normal gateway home; override is the sentinel history at the state override.
-		normal, override cpeTHistory
 		// cache and config are the two registries in search order.
 		cache, config cpeTRegistry
 		// launcher and updater are the files at model-gateway.js and update.js in the gateway home.
@@ -573,82 +394,23 @@ func TestCommandPublisherEligibility(t *testing.T) {
 		// wantErr names the input the error must report.
 		wantErr string
 	}{
-		// History is evaluated first.
-
-		// Catches a predicate that classifies the legacy installation before the history, or that reports the
-		// registry instead of the gateway home.
-		"error: invalid history is reported at the gateway home before a malformed registry": {
-			normal: cpeTInvalid, config: cpeTRegistry{data: cpeTRegistryTruncated}, wantErr: cpeTInputHistory,
+		"error: an unreadable registry is reported": {
+			config: cpeTRegistry{directory: true}, wantErr: cpeTInputConfig,
 		},
-		// Catches a predicate that lets legacy evidence decide when the history cannot be classified.
-		"error: invalid history wins over a legacy entry and the Node command launcher": {
-			normal: cpeTInvalid, cache: cpeTRegistry{data: cpeTRegistryLegacy}, launcher: cpeTNodeCommand, wantErr: cpeTInputHistory,
+		"error: a legacy entry and both Node launchers refuse": {
+			cache: cpeTRegistry{data: cpeTRegistryLegacy}, launcher: cpeTNodeCommand, updater: cpeTNodeUpdater,
 		},
-		// Catches a predicate that inspects the launchers, and fails on the unknown updater, before the history.
-		"success: rolled-back history refuses beside an unknown updater": {
-			normal: cpeTRolledBack, launcher: cpeTGoCommand, updater: cpeTUnknown,
+		"error: a malformed registry is reported": {
+			cache: cpeTRegistry{data: cpeTRegistryTruncated}, wantErr: cpeTInputCache,
 		},
-		// Catches a predicate that lets an older commit authorize an active migration, or inspects the updater.
-		"success: pending history refuses beside an unknown updater": {
-			normal: cpeTPending, updater: cpeTUnknown,
-		},
-		// Catches a predicate that reads the registries before the history and lets a decode error mask an active
-		// migration.
-		"success: pending history refuses beside a truncated registry": {
-			normal: cpeTPending, cache: cpeTRegistry{data: cpeTRegistryTruncated},
-		},
-		// Catches the same order with a registry of the wrong shape beside an active migration.
-		"success: pending history refuses beside a registry whose plugins member is not an object": {
-			normal: cpeTPending, config: cpeTRegistry{data: cpeTRegistryPluginsArray},
-		},
-		// Catches a predicate that reads the registries before the history and lets a decode error mask a rollback.
-		"success: rolled-back history refuses beside a truncated registry": {
-			normal: cpeTRolledBack, config: cpeTRegistry{data: cpeTRegistryTruncated},
-		},
-		// Catches the same order with a registry of the wrong shape beside a rollback.
-		"success: rolled-back history refuses beside a registry whose plugins member is not an object": {
-			normal: cpeTRolledBack, cache: cpeTRegistry{data: cpeTRegistryPluginsArray},
-		},
-		// Catches a predicate that falls back to legacy evidence, of which there is none, after a rollback.
-		"success: rolled-back history refuses without any legacy evidence": {
-			normal: cpeTRolledBack,
-		},
-		"error: committed history does not excuse an unreadable registry": {
-			normal: cpeTCommitted, config: cpeTRegistry{directory: true}, wantErr: cpeTInputConfig,
-		},
-		"error: committed history does not override a legacy entry and both Node launchers": {
-			normal: cpeTCommitted, cache: cpeTRegistry{data: cpeTRegistryLegacy}, launcher: cpeTNodeCommand, updater: cpeTNodeUpdater,
-		},
-		"error: committed history does not excuse a malformed registry": {
-			normal: cpeTCommitted, cache: cpeTRegistry{data: cpeTRegistryTruncated}, wantErr: cpeTInputCache,
-		},
-		"error: committed history does not excuse an altered command launcher": {
-			normal: cpeTCommitted, launcher: cpeTGoCommandAltered, wantErr: cpeTInputLauncher,
+		"error: an altered command launcher is reported": {
+			launcher: cpeTGoCommandAltered, wantErr: cpeTInputLauncher,
 		},
 
-		// The normal gateway home decides, never the state override.
-
-		// Catches a predicate evaluated at the state override.
-		"success: rolled-back history at the gateway home refuses although the override holds a commit": {
-			normal: cpeTRolledBack, override: cpeTCommitted,
-		},
-		// Catches a predicate that reads both homes and fails on either.
-		"success: committed history at the gateway home allows although the override holds invalid history": {
-			normal: cpeTCommitted, override: cpeTInvalid, want: true,
-		},
-		// Catches a predicate that refuses a fresh gateway home because of the override's rollback.
-		"success: a fresh gateway home allows although the override holds a rollback": {
-			override: cpeTRolledBack, want: true,
-		},
-		// Catches an error reported at the override, or a predicate that takes the override's commit.
-		"error: invalid history at the gateway home is reported although the override holds a commit": {
-			normal: cpeTInvalid, override: cpeTCommitted, wantErr: cpeTInputHistory,
-		},
-
-		// Without history, every registry is read strictly.
+		// Every registry is read strictly.
 
 		// Catches a predicate that refuses a home with no evidence at all, both launcher names missing.
-		"success: no history, no registry and no launcher is a fresh home": {
+		"success: no registry and no launcher is a fresh home": {
 			want: true,
 		},
 		// Catches a prefix match on the plugin name, or a valid object without the key read as malformed.
@@ -795,8 +557,6 @@ func TestCommandPublisherEligibility(t *testing.T) {
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
 			h := cpeTNewHome(t)
-			cpeTPlaceHistory(t, h.gatewayHome, tt.normal)
-			cpeTPlaceHistory(t, h.stateOverride, tt.override)
 			h.placeRegistry(t, h.cacheRegistry, tt.cache)
 			h.placeRegistry(t, h.configRegistry, tt.config)
 			h.place(t, h.launcher, tt.launcher)
@@ -845,8 +605,8 @@ func TestCommandPublisherEligibility(t *testing.T) {
 // cpeTCheckRefusal fails unless err is the refusal of an ineligible home.
 func cpeTCheckRefusal(t *testing.T, call string, err error) {
 	t.Helper()
-	if !errors.Is(err, migrate.ErrLegacy) {
-		t.Fatalf("%s = %v; want migrate.ErrLegacy", call, err)
+	if !errors.Is(err, ErrLegacy) {
+		t.Fatalf("%s = %v; want ErrLegacy", call, err)
 	}
 	if diff := gocmp.Diff(cpeTRefusal, err.Error()); diff != "" {
 		t.Errorf("%s error mismatch (-want +got):\n%s", call, diff)

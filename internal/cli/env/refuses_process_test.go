@@ -30,16 +30,13 @@ func TestEnvRefusesBeforeWriting(t *testing.T) {
 	type refusalMode int
 	const (
 		legacyRegistry refusalMode = iota
-		rolledBackJournal
 		truncatedRegistry
 		symlinkedLauncher
-		invalidJournal
 	)
 
 	tests := map[string]struct {
-		mode         refusalMode
-		flags        map[string]bool
-		alsoRegistry bool
+		mode  refusalMode
+		flags map[string]bool
 	}{
 		"error: --write-project refuses legacy registry before any write": {
 			mode:  legacyRegistry,
@@ -61,27 +58,7 @@ func TestEnvRefusesBeforeWriting(t *testing.T) {
 			mode:  legacyRegistry,
 			flags: map[string]bool{"--remove": true, "--write-user": true},
 		},
-		"error: --write-project refuses rolled-back journal without legacy registry": {
-			mode:  rolledBackJournal,
-			flags: map[string]bool{"--write-project": true},
-		},
-		"error: --write-user preview refuses rolled-back journal without legacy registry": {
-			mode:  rolledBackJournal,
-			flags: map[string]bool{"--write-user": true},
-		},
-		"error: --write-user --reconcile refuses rolled-back journal without legacy registry": {
-			mode:  rolledBackJournal,
-			flags: map[string]bool{"--write-user": true, "--reconcile": true},
-		},
-		"error: --remove with absent settings refuses rolled-back journal before any write": {
-			mode:  rolledBackJournal,
-			flags: map[string]bool{"--remove": true},
-		},
-		"error: --write-project reports only rolled-back history beside a legacy registration": {
-			mode:         rolledBackJournal,
-			flags:        map[string]bool{"--write-project": true},
-			alsoRegistry: true,
-		},
+
 		"error: truncated registry reports failing input without contents or writes": {
 			mode:  truncatedRegistry,
 			flags: map[string]bool{"--write-project": true},
@@ -89,10 +66,6 @@ func TestEnvRefusesBeforeWriting(t *testing.T) {
 		"error: symlinked launcher reports failing launcher without writes": {
 			mode:  symlinkedLauncher,
 			flags: map[string]bool{"--write-user": true},
-		},
-		"error: invalid journal reports gateway home without writes": {
-			mode:  invalidJournal,
-			flags: map[string]bool{"--remove": true},
 		},
 	}
 
@@ -104,12 +77,6 @@ func TestEnvRefusesBeforeWriting(t *testing.T) {
 			case legacyRegistry:
 				f.placeLegacyRegistry(t)
 				wantErr = envCLITLegacyRefusal + fmt.Sprintf("model-gateway: cause: %q registers model-gateway@eigenwise-toolshed (scope user, install path \"/installs/0.52.0\" is missing).\n", f.cacheRegistry)
-			case rolledBackJournal:
-				f.placeJournal(t, true, false)
-				if tt.alsoRegistry {
-					f.placeLegacyRegistry(t)
-				}
-				wantErr = envCLITLegacyRefusal + fmt.Sprintf("model-gateway: cause: migration history at %q is rolled-back.\n", filepath.Join(f.legacyHome, "migration"))
 			case truncatedRegistry:
 				f.writeFile(t, f.cacheRegistry, `{"plugins":{"model-gateway@eigenwise-toolshed":[`, 0o600)
 				wantErr = "model-gateway: cannot verify model-gateway installation at " + f.cacheRegistry
@@ -121,9 +88,6 @@ func TestEnvRefusesBeforeWriting(t *testing.T) {
 					t.Fatal(err)
 				}
 				wantErr = "model-gateway: cannot verify model-gateway installation at " + f.launcher
-			case invalidJournal:
-				f.placeJournal(t, false, true)
-				wantErr = "model-gateway: cannot verify model-gateway installation at " + f.legacyHome
 			}
 			before := f.tree(t)
 
@@ -135,7 +99,7 @@ func TestEnvRefusesBeforeWriting(t *testing.T) {
 				t.Errorf("stdout = %q, want empty", got.Stdout)
 			}
 			switch tt.mode {
-			case legacyRegistry, rolledBackJournal:
+			case legacyRegistry:
 				if diff := gocmp.Diff(wantErr, got.Stderr); diff != "" {
 					t.Errorf("stderr mismatch (-want +got):\n%s", diff)
 				}

@@ -27,7 +27,6 @@ import (
 
 	"github.com/zchee/claude-model-gateway/internal/launch"
 	"github.com/zchee/claude-model-gateway/internal/lifecycle"
-	"github.com/zchee/claude-model-gateway/internal/migrate"
 	"github.com/zchee/claude-model-gateway/internal/paths"
 	"github.com/zchee/claude-model-gateway/internal/selfinstall"
 )
@@ -103,7 +102,7 @@ func TestInjectedSpawnRechecksLegacyAfterPreparation(t *testing.T) {
 				t.Errorf("preparation and Spawn calls (-want +got):\n%s", diff)
 			}
 			if tc.legacy {
-				if out.OK || !errors.Is(err, migrate.ErrLegacy) {
+				if out.OK || !errors.Is(err, selfinstall.ErrLegacy) {
 					t.Errorf("start after preparation residue = %+v, %v; want typed legacy refusal", out, err)
 				}
 				if got, err := os.ReadFile(residue); err != nil || string(got) != legacyRecord {

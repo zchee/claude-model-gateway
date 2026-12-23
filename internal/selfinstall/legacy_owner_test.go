@@ -12,16 +12,34 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package main
+//go:build unix
+
+package selfinstall
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"testing"
 
-	"github.com/zchee/claude-model-gateway/internal/venue"
+	"golang.org/x/sys/unix"
 )
 
-func TestMain(m *testing.M) {
-	venue.Require()
-	os.Exit(m.Run())
+func TestCheckLegacyOwner(t *testing.T) {
+	uid := uint32(os.Geteuid())
+	tests := map[string]struct {
+		uid     uint32
+		wantErr error
+	}{
+		"success: the caller's directory":          {uid: uid},
+		"error: a directory owned by another user": {uid: uid + 1, wantErr: fs.ErrPermission},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			err := checkLegacyOwner(&unix.Stat_t{Uid: tt.uid}, "/fixture/model-gateway")
+			if !errors.Is(err, tt.wantErr) {
+				t.Errorf("checkLegacyOwner() = %v, want %v", err, tt.wantErr)
+			}
+		})
+	}
 }
