@@ -43,7 +43,6 @@ func TestRunWithoutLookup(t *testing.T) {
 			// under the temporary home.
 			command: "serve-shim", wantStatus: 1, wantStdout: new(""), failure: true,
 		},
-		"error: unknown command prints the usage text": {command: "no-such-command", wantStatus: 1},
 		"success: version": {command: "version", wantStdout: new(version.String() + "\n")},
 	}
 	for name, tc := range tests {

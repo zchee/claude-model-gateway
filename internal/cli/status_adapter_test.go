@@ -153,29 +153,15 @@ func adpTGuard(t *testing.T, row func(t *testing.T)) {
 	row(t)
 }
 
-// adpTUsage is the usage text the landed root prints for the given state directory and the default request log.
-func adpTUsage(stateDir string) string {
-	return strings.NewReplacer(
-		"<program>", installedName,
-		"<bin>", filepath.Join(stateDir, "bin"),
-		"<logs>", filepath.Join(stateDir, "logs"),
-		"<catalog>", filepath.Join(stateDir, "catalog.json"),
-		"<pins>", filepath.Join(stateDir, "pins.json"),
-		"<context>", filepath.Join(stateDir, "context-window.json"),
-		"<request-log>", filepath.Join(stateDir, "logs", "request-routes.jsonl"),
-	).Replace(sourceUsage)
-}
-
 // TestCommandStatusAdapter checks the adapter between a command that returns its exit status and the root's handler
 // slot: the status reaches the process exit through the argument-scanning and the early stdin dispatch without a
-// second diagnostic, the call resolves each process fact only when the command asks for it, the caller's context
-// reaches the command, and unknown and empty commands keep the existing usage behaviour.
+// second diagnostic, the call resolves each process fact only when the command asks for it, and the caller's
+// context reaches the command.
 func TestCommandStatusAdapter(t *testing.T) {
 	t.Run("status", adpTStatusRows)
 	t.Run("scan", adpTScanRows)
 	t.Run("facts", adpTFactRows)
 	t.Run("context", adpTContextRows)
-	t.Run("usage", adpTUsageRows)
 }
 
 // adpTStatusRows: the command's own status is the exit status, and nothing is written beside what the command wrote.
@@ -672,75 +658,6 @@ func adpTContextRows(t *testing.T) {
 				}
 				if got := err != nil; got != tt.wantErr {
 					t.Errorf("ExecuteContext for status %d returned %v; want an error: %t", tt.status, err, tt.wantErr)
-				}
-			})
-		})
-	}
-}
-
-// adpTUsageRows: a root holding adapted commands keeps the existing behaviour for unknown and empty commands.
-func adpTUsageRows(t *testing.T) {
-	tests := map[string]struct {
-		args       []string
-		env        map[string]string
-		homeErr    error
-		wantStatus int
-		wantStdout string
-		wantStderr string
-	}{
-		// Catches a root that dispatches an unknown command to an adapted command or changes its status or text.
-		"error: unknown command prints the usage with status 1": {
-			args: []string{"not-a-fixture", "--json"}, env: map[string]string{"MODEL_GATEWAY_STATE_DIR": "fixture-state"},
-			wantStatus: 1, wantStdout: adpTUsage("fixture-state"),
-		},
-		// Catches a root that gives the empty command a failing status once adapted commands are registered.
-		"success: no command prints the usage with status 0": {
-			env:        map[string]string{"MODEL_GATEWAY_STATE_DIR": "fixture-state"},
-			wantStatus: 0, wantStdout: adpTUsage("fixture-state"),
-		},
-		"success: an empty command prints the usage with status 0": {
-			args: []string{""}, env: map[string]string{"MODEL_GATEWAY_STATE_DIR": "fixture-state"},
-			wantStatus: 0, wantStdout: adpTUsage("fixture-state"),
-		},
-		// Catches a usage path that prints the usage with a guessed state directory, or exits 0, when the home
-		// directory that the default state directory needs cannot be resolved.
-		"error: unknown command without a resolvable state directory": {
-			args: []string{"not-a-fixture"}, homeErr: errors.New("fixture-home"),
-			wantStatus: 1, wantStderr: "model-gateway: cannot determine the home directory: fixture-home\n",
-		},
-		"error: no command without a resolvable state directory": {
-			homeErr:    errors.New("fixture-home"),
-			wantStatus: 1, wantStderr: "model-gateway: cannot determine the home directory: fixture-home\n",
-		},
-		"error: an empty command without a resolvable state directory": {
-			args: []string{""}, homeErr: errors.New("fixture-home"),
-			wantStatus: 1, wantStderr: "model-gateway: cannot determine the home directory: fixture-home\n",
-		},
-	}
-	for name, tt := range tests {
-		t.Run(name, func(t *testing.T) {
-			adpTGuard(t, func(t *testing.T) {
-				fixture := adpTNewFixture(tt.env)
-				fixture.homeErr = tt.homeErr
-				var calls int
-				commands := adpTCommands(func(context.Context, cmdctx.Call, *commandScan) int {
-					calls++
-					return 0
-				})
-				var stdout, stderr bytes.Buffer
-				argv := slices.Concat([]string{installedName}, tt.args)
-				status := runProcess(argv, fixture.input, &stdout, &stderr, fixture.process(), commands)
-				if diff := gocmp.Diff(tt.wantStatus, status); diff != "" {
-					t.Errorf("exit status of %q (-want +got):\n%s", argv, diff)
-				}
-				if calls != 0 {
-					t.Errorf("an adapted command ran %d times for %q; want none", calls, argv)
-				}
-				if diff := gocmp.Diff(tt.wantStdout, stdout.String()); diff != "" {
-					t.Errorf("stdout (-want +got):\n%s", diff)
-				}
-				if diff := gocmp.Diff(tt.wantStderr, stderr.String()); diff != "" {
-					t.Errorf("stderr (-want +got):\n%s", diff)
 				}
 			})
 		})

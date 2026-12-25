@@ -86,7 +86,7 @@ On macOS these operations support one caller-owned link at `~/.claude` to a call
 
 `remote-control` is intentionally omitted in the Go port. `doctor` reports legacy `/etc/hosts` blocks without rewriting them. Passing `--json` on commands that support it routes ordinary log lines to `stderr`.
 
-Usage shows paths under `~/.claude/claude-model-gateway` by default. When resolving the home on macOS, usage and the commands require a nonempty `HOME`; they do not look up the account home.
+`help`, `--help` and `-h`, at the top level or after a command, print Cobra's standard help; a command given `-h` or `--help` prints its help and does not run. An unknown command fails with Cobra's `unknown command` error. On macOS the commands require a nonempty `HOME` to resolve the default state directory; they do not look up the account home.
 
 ## Supported Providers and Models
 

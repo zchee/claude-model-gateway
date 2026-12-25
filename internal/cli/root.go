@@ -13,11 +13,12 @@
 // limitations under the License.
 
 // Package cli registers and runs the model-gateway commands.
-// Its Go-only __complete and __completeNoDesc commands are Cobra's shell
-// completion protocol. Other unknown commands print the source usage text.
+// Help, unknown commands and shell completion (the __complete and
+// __completeNoDesc commands) follow Cobra's standard behaviour.
 package cli
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -30,6 +31,7 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/zchee/claude-model-gateway/internal/cli/argscan"
 	"github.com/zchee/claude-model-gateway/internal/cli/catalog"
@@ -143,38 +145,13 @@ func runProcessContext(ctx context.Context, argv []string, stdin io.Reader, stdo
 	if handled, status := runShadowGate(args, stdin, stdout, stderr, p); handled {
 		return status
 	}
-	lookup, home := p.Lookup, p.Home
-	name := commandName(argv)
-	root := newRoot(name, commands, p)
-	var command string
-	if len(args) > 0 {
-		command = args[0]
-	}
-	// The first token is the command even when it looks like a flag. Cobra's
-	// command finder can skip flags, so check the exact token before delegating.
-	// Go-only exceptions: Cobra's generated scripts use __complete and
-	// __completeNoDesc. Cobra's completion code reads the live environment and
-	// may write to the process's stderr, outside the injected lookups and writers.
-	if command != cobra.ShellCompRequestCmd && command != cobra.ShellCompNoDescRequestCmd &&
-		!slices.ContainsFunc(root.Commands(), func(cmd *cobra.Command) bool { return cmd.Name() == command }) {
-		state, err := paths.New(lookup, home, p.Cwd).StateDir()
-		if err != nil {
-			// HomeDir wraps fallback lookup failures; usage already supplies its own context.
-			if cause := errors.Unwrap(err); cause != nil {
-				err = cause
-			}
-			_, _ = fmt.Fprintf(stderr, "model-gateway: cannot determine the home directory: %v\n", err)
-			return 1
-		}
-		requestLog, ok := lookup("CODEX_GATEWAY_REQUEST_LOG_PATH")
-		if !ok {
-			requestLog = ""
-		}
-		_, _ = fmt.Fprintln(stdout, argscan.Usage(name, state, requestLog))
-		if command != "" {
-			return 1
-		}
-		return 0
+	root := newRoot(commandName(argv), commands, p)
+	// The first token is the command even when it looks like a flag: Cobra's command finder skips leading flags and
+	// would run a later command. An unknown first token is therefore handed to Cobra alone, which reports it as an
+	// unknown command or flag. Cobra's completion code reads the live environment and may write to the process's
+	// stderr, outside the injected lookups and writers.
+	if len(args) > 0 && !dispatchable(root, args[0]) {
+		args = args[:1]
 	}
 	root.SetArgs(args)
 	root.SetIn(stdin)
@@ -206,6 +183,16 @@ func commandName(argv []string) string {
 	return paths.StableBinaryName
 }
 
+// dispatchable reports whether Cobra may resolve the whole argument list from token, the first argument: a registered
+// command (the help command included), a request for the root's help, or one of Cobra's completion requests.
+func dispatchable(root *cobra.Command, token string) bool {
+	switch token {
+	case "-h", "--help", cobra.ShellCompRequestCmd, cobra.ShellCompNoDescRequestCmd:
+		return true
+	}
+	return slices.ContainsFunc(root.Commands(), func(cmd *cobra.Command) bool { return cmd.Name() == token })
+}
+
 // helpRequested reports whether args ask for the command's help. The source commands disable Cobra's flag parsing,
 // so Cobra never sees -h or --help for them; without this check the command would run and ignore the flag. A token
 // after "--" is an argument, not a request for help.
@@ -221,6 +208,21 @@ func helpRequested(args []string) bool {
 	return false
 }
 
+// argsCompletion wraps a command's argument completion. Cobra completes the names of a command's defined flags even
+// with flag parsing disabled, and then adds what the command's own function returns, so a flag name typed without a
+// value is left to Cobra alone and is not listed twice.
+func argsCompletion(fn cobra.CompletionFunc) cobra.CompletionFunc {
+	if fn == nil {
+		return nil
+	}
+	return func(cmd *cobra.Command, args []string, toComplete string) ([]cobra.Completion, cobra.ShellCompDirective) {
+		if strings.HasPrefix(toComplete, "-") && !strings.Contains(toComplete, "=") {
+			return nil, cobra.ShellCompDirectiveNoFileComp
+		}
+		return fn(cmd, args, toComplete)
+	}
+}
+
 type scanMode uint8
 
 const (
@@ -232,6 +234,11 @@ const (
 
 type sourceCommand struct {
 	name, short string
+	use         string // Usage line with the positional arguments; the name alone when empty.
+	long        string // Help text; Cobra shows short when empty.
+	// docFlags defines the command's flags for its help and for shell completion only. Cobra never parses them:
+	// the command scans its own arguments.
+	docFlags    func(*pflag.FlagSet)
 	hidden      bool
 	mode        scanMode
 	flags       []string // Exact presence tokens, or option names in pair mode.
@@ -266,25 +273,52 @@ func sourceCommands() []sourceCommand {
 	commands := []sourceCommand{
 		// lib/commands.js:2936.
 		{
-			name: "setup", short: "Install the proxy binary", mode: scanPresence, flags: []string{"--preserve-wiring"},
+			name: "setup", short: "Install or upgrade the gateway and claude-code-proxy",
+			long: `Install or upgrade the gateway and claude-code-proxy, hand off or restart the supervisor, and wire
+project settings when Codex sign-in is ready. The proxy release is downloaded and checksum-verified
+into the bin directory of the state directory.
+
+--preserve-wiring keeps the recorded environment and project registrations; readiness hooks in
+wired settings files are still brought to the current form.`,
+			docFlags: func(fs *pflag.FlagSet) {
+				fs.Bool("preserve-wiring", false, "Keep the recorded environment and project registrations")
+			},
+			mode: scanPresence, flags: []string{"--preserve-wiring"},
 			handle: adaptStatus(func(ctx context.Context, call cmdctx.Call, scan *commandScan) int {
 				return setup.Run(setup.WithLifecycle(ctx, setup.Lifecycle{Start: startFromCall}), call, scanFlag(scan, "--preserve-wiring"))
 			}),
 		},
 		// lib/commands.js:2937-2943.
 		{
-			name: "login", short: "Run the ChatGPT OAuth flow", mode: scanPresence, flags: []string{"--device"},
+			name: "login", short: "Run the ChatGPT OAuth flow",
+			long: "Run the ChatGPT OAuth flow that signs Codex in.",
+			docFlags: func(fs *pflag.FlagSet) {
+				fs.Bool("device", false, "Use the device-code flow, for a machine without a browser")
+			},
+			mode: scanPresence, flags: []string{"--device"},
 			handle: adaptStatus(func(ctx context.Context, call cmdctx.Call, scan *commandScan) int {
 				return login.Run(ctx, call, scanFlag(scan, "--device"))
 			}),
 		},
 		// lib/commands.js:2944-2948.
-		{name: "start", short: "Start the proxy and shim", mode: scanNone, handle: startCommand},
+		{
+			name: "start", short: "Start the proxy and shim",
+			long: "Start the proxy and the shim (model router) detached. Their logs go to the logs directory of the\nstate directory.",
+			mode: scanNone, handle: startCommand,
+		},
 		// lib/commands.js:2951-2960.
-		{name: "stop", short: "Stop the proxy and shim", mode: scanNone, handle: stopCommand},
+		{
+			name: "stop", short: "Stop the proxy and shim",
+			long: "Stop the proxy and the shim, and record the stop as intentional so that ensure does not start them again.",
+			mode: scanNone, handle: stopCommand,
+		},
 		// lib/commands.js:2961-2964.
 		{
-			name: "ensure", short: "Maintain installed wiring and start unless intentionally stopped", mode: scanPresence, flags: []string{"--quiet"},
+			name: "ensure", short: "Maintain installed wiring and start unless intentionally stopped",
+			docFlags: func(fs *pflag.FlagSet) {
+				fs.Bool("quiet", false, "Collect the output into one Claude Code SessionStart hook JSON document")
+			},
+			mode: scanPresence, flags: []string{"--quiet"},
 			handle: adaptStatus(func(ctx context.Context, call cmdctx.Call, scan *commandScan) int {
 				return ensure.Run(ensure.WithLifecycle(ctx, ensure.Lifecycle{Start: startFromCall}), call, scanFlag(scan, "--quiet"))
 			}),
@@ -307,7 +341,16 @@ func sourceCommands() []sourceCommand {
 		},
 		// lib/commands.js:3028-3032.
 		{
-			name: "models", short: "Show the models advertised to Claude Code", mode: scanNone,
+			name: "models", short: "Show the models advertised to Claude Code", use: "models [<provider>]",
+			long: `Show the model list the shim advertises to Claude Code, optionally filtered by provider. Providers
+without a sign-in are left out unless --all is given.`,
+			// The usage strings are also the flag descriptions that shell completion shows.
+			docFlags: func(fs *pflag.FlagSet) {
+				fs.String("provider", "", "Filter models by provider")
+				fs.Bool("all", false, "Include providers that are not signed in")
+				fs.Bool("json", false, "Route log output to stderr")
+			},
+			mode:        scanNone,
 			validArgsFn: models.CompleteArgs,
 			handle: func(inv invocation) error {
 				return adaptStatus(func(ctx context.Context, call cmdctx.Call, _ *commandScan) int {
@@ -317,21 +360,61 @@ func sourceCommands() []sourceCommand {
 		},
 		// lib/commands.js:2078-2080,2097-2100.
 		{
-			name: "catalog", short: "Print the sidequest-readable model catalog", mode: scanPresence, flags: []string{"--json", "--refresh"},
+			name: "catalog", short: "Print the sidequest-readable model catalog",
+			long: `Print the sidequest-readable model catalog (catalog.json in the state directory).
+
+When --refresh cannot write a fresh catalog, it says why on stderr, prints the retained catalog
+unchanged and exits non-zero.`,
+			docFlags: func(fs *pflag.FlagSet) {
+				fs.Bool("json", false, "Print compact JSON on stdout and route log output to stderr")
+				fs.Bool("refresh", false, "Rebuild the catalog before printing it")
+			},
+			mode: scanPresence, flags: []string{"--json", "--refresh"},
 			handle: adaptStatus(func(ctx context.Context, call cmdctx.Call, scan *commandScan) int {
 				return catalog.Run(ctx, call, scanFlag(scan, "--json"), scanFlag(scan, "--refresh"))
 			}),
 		},
 		// lib/commands.js:1075-1103.
 		{
-			name: "pin", short: "Show or persist model pin overrides", mode: scanPairs, flags: []string{"--opus", "--sonnet", "--fable"},
+			name: "pin", short: "Show or persist model pin overrides",
+			long: `Without flags, show where each alias pin comes from and the newest catalog ids. With flags,
+persist an override in pins.json in the state directory. default removes the override and follows
+the detected or catalog default, never moving backwards.`,
+			docFlags: func(fs *pflag.FlagSet) {
+				fs.String("opus", "", "Pin the opus alias to a model id, or default")
+				fs.String("sonnet", "", "Pin the sonnet alias to a model id, or default")
+				fs.String("fable", "", "Pin the fable alias to a model id, or default")
+			},
+			mode: scanPairs, flags: []string{"--opus", "--sonnet", "--fable"},
 			handle: adaptStatus(func(ctx context.Context, call cmdctx.Call, scan *commandScan) int {
 				return pin.Run(ctx, call, scanPairsList(scan))
 			}),
 		},
 		// lib/commands.js:1001-1012 and lib/context-window.js:20-29.
 		{
-			name: "context-window", short: "Show or persist context windows per backend", mode: scanPairs,
+			name: "context-window", short: "Show or persist context windows per backend",
+			long: `Show or persist the context window per backend (context-window.json in the state directory). The
+orchestrator and every executor share it. Defaults: claude full, codex 272000, grok full.
+
+Without compact-at, a gateway cap compacts 85000 below the cap. The cap and the backend window
+minus 40000 still limit the effective maximum. A saved compact-at ignores
+CODEX_GATEWAY_COMPACT_TRIGGER, which is reported unchanged. Example: --codex-compact-at 242000 leaves
+the 272000 cap unchanged. OpenAI bills input above 272k tokens at 2x; the crossing turn and the
+compaction request can still exceed 272k. Existing installations keep their current policy until
+configured.
+
+--claude sets the native autoCompactWindow in project-wired settings; native engine headroom applies
+and the exact trigger is unverified. Claude compact-at is unsupported, and no same-model
+main/subagent split is applied. CODEX_GATEWAY_CONTEXT_WINDOW is superseded and only applies when no
+codex value is saved.`,
+			docFlags: func(fs *pflag.FlagSet) {
+				fs.String("claude", "", "Set the Claude context window: a number of tokens, or full")
+				fs.String("codex", "", "Set the Codex context window: a number of tokens, or full")
+				fs.String("grok", "", "Set the Grok context window: a number of tokens, or full")
+				fs.String("codex-compact-at", "", "Compact Codex at this many positive whole tokens; cap removes the override")
+				fs.String("grok-compact-at", "", "Compact Grok at this many positive whole tokens; cap removes the override")
+			},
+			mode:  scanPairs,
 			flags: []string{"--claude", "--codex", "--grok", "--codex-compact-at", "--grok-compact-at"},
 			handle: adaptStatus(func(ctx context.Context, call cmdctx.Call, scan *commandScan) int {
 				return contextwindow.Run(ctx, call, scanPairsList(scan))
@@ -339,7 +422,19 @@ func sourceCommands() []sourceCommand {
 		},
 		// lib/commands.js:1134-1146.
 		{
-			name: "env", short: "Print the Claude Code environment block or change wiring", mode: scanPresence,
+			name: "env", short: "Print the Claude Code environment block or change wiring",
+			long: `Print the Claude Code environment block, or merge or remove the wiring.
+
+--remove clears the owned routing, discovery, static env and alias pins; user pins are preserved
+and named. --write-user lists the registered projects wired to a different gateway URL;
+--reconcile also cleans up their gateway-owned entries.`,
+			docFlags: func(fs *pflag.FlagSet) {
+				fs.Bool("write-project", false, "Write the wiring into .claude/settings.local.json of this project")
+				fs.Bool("write-user", false, "Write it into ~/.claude/settings.json as an opt-in shared fallback")
+				fs.Bool("remove", false, "Remove the wiring")
+				fs.Bool("reconcile", false, "With --write-user, also clean up projects wired to another gateway")
+			},
+			mode:  scanPresence,
 			flags: []string{"--reconcile", "--remove", "--write-project", "--write-user", "--mode", "--show-mode"},
 			handle: adaptStatus(func(ctx context.Context, call cmdctx.Call, scan *commandScan) int {
 				return envcmd.Run(ctx, call, scanFlagsMap(scan))
@@ -347,7 +442,9 @@ func sourceCommands() []sourceCommand {
 		},
 		// bin/model-gateway.js:7 and lib/commands.js:1397,3037.
 		{
-			name: "doctor", short: "Run a full gateway health check", mode: scanNone,
+			name: "doctor", short: "Run a full gateway health check",
+			long: "Run a full health check, including the Anthropic catalog age and fallback, pin sources and the newest ids.",
+			mode: scanNone,
 			handle: adaptStatus(func(ctx context.Context, call cmdctx.Call, _ *commandScan) int {
 				return doctor.Run(ctx, call)
 			}),
@@ -399,9 +496,21 @@ func scanPairsList(scan *commandScan) []argscan.Pair {
 
 func newRoot(name string, commands []sourceCommand, p Process) *cobra.Command {
 	root := &cobra.Command{
-		Use:               name,
-		Short:             "Manage the Claude Code model gateway",
+		Use:   name,
+		Short: "Manage the Claude Code model gateway",
+		Long: `Manage the Claude Code model gateway: a local router and supervisor that connects Claude Code to
+claude-code-proxy (Codex and the providers it advertises), native Grok translation and Anthropic
+passthrough.
+
+The state directory holds the installed proxy, the logs, the model catalog and the saved settings.
+It is MODEL_GATEWAY_STATE_DIR, or ~/.claude/claude-model-gateway when that is unset or empty.
+
+Request route logging is on by default; set CODEX_GATEWAY_REQUEST_LOG=0 to opt out. It writes JSONL
+route metadata to logs/request-routes.jsonl in the state directory, or to
+CODEX_GATEWAY_REQUEST_LOG_PATH. It records no request bodies, prompts, tools or auth.`,
 		CompletionOptions: cobra.CompletionOptions{DisableDefaultCmd: true},
+		// An unknown flag before any command prints only the error, as an unknown command does.
+		SilenceUsage: true,
 	}
 	root.SetErrPrefix(installedName + ":")
 	resolver := paths.New(p.Lookup, p.Home, p.Cwd)
@@ -414,10 +523,11 @@ func newRoot(name string, commands []sourceCommand, p Process) *cobra.Command {
 	}
 	for _, spec := range commands {
 		cmd := &cobra.Command{
-			Use:                spec.name,
+			Use:                cmp.Or(spec.use, spec.name),
 			Short:              spec.short,
+			Long:               spec.long,
 			Hidden:             spec.hidden,
-			ValidArgsFunction:  spec.validArgsFn,
+			ValidArgsFunction:  argsCompletion(spec.validArgsFn),
 			DisableFlagParsing: true,
 			SilenceUsage:       true,
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -458,9 +568,17 @@ func newRoot(name string, commands []sourceCommand, p Process) *cobra.Command {
 				return handled(cmd, spec.handle(call))
 			},
 		}
+		if spec.docFlags != nil {
+			spec.docFlags(cmd.Flags())
+		}
+		// Define -h and --help before any run, so that help reached through `help <command>` lists the same flag as
+		// help reached through `<command> --help`.
+		cmd.InitDefaultHelpFlag()
 		root.AddCommand(cmd)
 	}
 	root.AddCommand(version.NewCommand(), completions.NewCommand(), newHookCommand(p))
+	// Cobra adds its help command only when the root executes; add it now so that dispatchable admits it.
+	root.InitDefaultHelpCmd()
 	return root
 }
 
