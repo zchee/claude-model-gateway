@@ -641,7 +641,6 @@ Each table line is one assertion. In a source-tests cell, `<br>` separates citat
 
 | Row id | Area | Assertion | Source tests | Due | Go package | Source of the row |
 |---|---|---|---|---|---|---|
-| rc-command-is-unknown | rc | With or without arguments, the removed command gives the ordinary unknown-command usage and exit status. | no-source-test | phase-1 | `internal/cli` | difference:remote-control-not-ported; pending=internal/cli.TestRemoteControlIsUnknownCommand |
 | rc-managed-block-absent | rc | A file without delimiters has no managed block. | `test/rc-compat-mode.test.js:202` `parseHostsCompatBlock identifies absent, partial, valid, and invalid plugin blocks` | phase-4 | `internal/doctor` | Read-only detection retains this source behavior; the assertion is deferred. |
 | rc-managed-block-valid | rc | A complete correctly mapped block yields valid status. | `test/rc-compat-mode.test.js:202` `parseHostsCompatBlock identifies absent, partial, valid, and invalid plugin blocks` | phase-4 | `internal/doctor` | Read-only detection retains this source behavior; the assertion is deferred. |
 | rc-hosts-override | rc | An explicit hosts-file override is used instead of the system file. | `test/rc-compat-mode.test.js:608` `detectHostsCompat reads an overridden path and never touches the real hosts file` | phase-4 | `internal/doctor` | Read-only detection retains this source behavior; the assertion is deferred. |
@@ -802,13 +801,12 @@ Each id appears exactly once below. Within a phase, ids are grouped by area for 
 - ownership: `ownership-allow-sandbox-write`, `ownership-denied-not-absent`, `ownership-failed-port-lookup-empty`, `ownership-fixture-refuses-settings-escape`, `ownership-local-listener-owner`, `ownership-malformed-table-row`, `ownership-no-path-probe`, `ownership-posix-table-parsing`, `ownership-probe-default-budget`, `ownership-refuse-outside-home`, `ownership-refuse-real-probe`, `ownership-sandbox-home`, `ownership-sandbox-user-settings`, `ownership-table-unknown`, `ownership-unset-real-probe`, `ownership-unspecified-fake-no-detection`
 - routing: `routing-unknown-cli-option`
 
-### phase-1 — 137 rows
+### phase-1 — 136 rows
 
 - catalog: `catalog-canonical-cache-byte-exact`, `catalog-drop-stale-million-suffix`, `catalog-foreign-url-cache`, `catalog-legacy-codex-readiness`, `catalog-malformed-cache`, `catalog-malformed-model-row`, `catalog-model-billing-note`, `catalog-model-capacity`, `catalog-model-label`, `catalog-model-picker-id`, `catalog-model-provider`, `catalog-model-slug`, `catalog-models-file-codex-only`, `catalog-no-dispatch-row`, `catalog-provider-readiness-map`, `catalog-provider-slugs`, `catalog-readiness-metadata`, `catalog-schema-version`, `catalog-source-marker`, `catalog-unknown-provider-label`, `catalog-unmeasured-proxy-default`, `catalog-upgrade-bare-high-window`, `catalog-writer-version-field`
 - lifecycle: `lifecycle-cache-directory-precedence`, `lifecycle-config-dir-identity`, `lifecycle-configured-cache-identity`, `lifecycle-cross-registry-newest`, `lifecycle-dead-owner-recovery`, `lifecycle-dedup-cache-roots`, `lifecycle-expired-owner`, `lifecycle-fallback-config-layout`, `lifecycle-foreign-cache-shaped-path`, `lifecycle-lock-live-owner`, `lifecycle-lock-malformed-owner`, `lifecycle-lock-mutual-exclusion`, `lifecycle-lock-reentrancy`, `lifecycle-lock-stale-generation`, `lifecycle-marketplace-install-scope`, `lifecycle-proxy-version-floor`, `lifecycle-skip-unreadable-registry`, `lifecycle-stop-marker-persists`
 - local: `local-llama-headroom`, `local-llama-port-parsing`, `local-lmstudio-config`, `local-studio-measured-policy-window`
 - pins: `pins-fable-option`, `pins-numeric-pin-version`, `pins-previous-label`, `pins-project-fable-option-sync`
-- rc: `rc-command-is-unknown`
 - readiness: `readiness-generation-scoped-failure`, `readiness-host-timeout`, `readiness-rate-limit-default`, `readiness-rate-limit-reset`, `readiness-rate-limit-retry-after`, `readiness-rewrite-fail-closed-hook`, `readiness-sessionstart-no-onfailure`, `readiness-submit-no-onfailure`, `readiness-transient-hold`
 - routing: `routing-codex-id-boundary`, `routing-empty-assistant-omitted`, `routing-fable-not-native-spelling`, `routing-idle-expiry`, `routing-listing-drops-native-alias`, `routing-listing-owns-id`, `routing-lru-eviction`, `routing-marker-only-user-text`, `routing-native-transport-wins`, `routing-no-listing-codex-only`, `routing-reasoning-effort`, `routing-responses-completion`, `routing-streaming-web-search`, `routing-unsupported-effort`, `routing-vertex-bare-only`, `routing-web-search-request`
 - schema: `schema-approved-atoms`, `schema-positive-applicators`, `schema-refusal-pointer`, `schema-refusal-reason`, `schema-sibling-tool-unchanged`, `schema-unaffected-bytes`, `schema-unrelated-regex-grammar`, `schema-unsupported-composition`
@@ -859,4 +857,4 @@ Each id appears exactly once below. Within a phase, ids are grouped by area for 
 - lifecycle: `lifecycle-breadcrumb-optional`, `lifecycle-breadcrumb-schema`, `lifecycle-launcher-exit-status`, `lifecycle-preserve-future-breadcrumb`
 - readiness: `readiness-blocked-prompt-exit`, `readiness-stable-binary-target`, `readiness-successful-gate-exit`
 
-**Total: 698 rows.**
+**Total: 697 rows.**

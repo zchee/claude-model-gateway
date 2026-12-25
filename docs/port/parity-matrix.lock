@@ -283,7 +283,6 @@ pins-retired-value
 pins-shipped-floor
 pins-stale-fable-warning
 pins-version-invalidates-detection
-rc-command-is-unknown
 rc-hosts-override
 rc-managed-block-absent
 rc-managed-block-valid
