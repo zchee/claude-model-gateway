@@ -206,6 +206,21 @@ func commandName(argv []string) string {
 	return paths.StableBinaryName
 }
 
+// helpRequested reports whether args ask for the command's help. The source commands disable Cobra's flag parsing,
+// so Cobra never sees -h or --help for them; without this check the command would run and ignore the flag. A token
+// after "--" is an argument, not a request for help.
+func helpRequested(args []string) bool {
+	for _, arg := range args {
+		switch arg {
+		case "--":
+			return false
+		case "-h", "--help":
+			return true
+		}
+	}
+	return false
+}
+
 type scanMode uint8
 
 const (
@@ -406,6 +421,9 @@ func newRoot(name string, commands []sourceCommand, p Process) *cobra.Command {
 			DisableFlagParsing: true,
 			SilenceUsage:       true,
 			RunE: func(cmd *cobra.Command, args []string) error {
+				if helpRequested(args) {
+					return cmd.Help()
+				}
 				ctx := cmd.Context()
 				if ctx == nil {
 					ctx = context.Background()
